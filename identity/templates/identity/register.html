@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Register patient{% endblock %}
+{% block content %}
+<h1 class="text-2xl font-semibold">Register patient</h1>
+<p class="text-slate-500 mb-6">Possible existing records appear as you type. Nothing is saved until you choose.</p>
+
+<form method="post" action="{% url 'identity:register' %}"
+      hx-get="{% url 'identity:register_check' %}" hx-target="#matches" hx-swap="innerHTML"
+      hx-trigger="keyup changed delay:300ms, change delay:300ms"
+      class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]" autocomplete="off">
+  {% csrf_token %}
+  <div class="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
+    {% if form.non_field_errors %}<div class="text-sm text-alert">{{ form.non_field_errors }}</div>{% endif %}
+    <div class="grid gap-3 sm:grid-cols-3">
+      {% include "identity/_field.html" with f=form.first_name %}
+      {% include "identity/_field.html" with f=form.middle_name %}
+      {% include "identity/_field.html" with f=form.last_name %}
+    </div>
+    <div class="grid gap-3 sm:grid-cols-3 items-end">
+      {% include "identity/_field.html" with f=form.date_of_birth %}
+      <label class="flex items-center gap-2 text-sm pb-2">{{ form.dob_is_estimated }} {{ form.dob_is_estimated.label }}</label>
+      {% include "identity/_field.html" with f=form.sex %}
+    </div>
+    <div class="grid gap-3 sm:grid-cols-2">
+      {% include "identity/_field.html" with f=form.phone %}
+      {% include "identity/_field.html" with f=form.national_id %}
+    </div>
+    <fieldset class="grid gap-3 sm:grid-cols-3">
+      <legend class="text-sm font-medium text-slate-600 mb-1">Next of kin</legend>
+      {% include "identity/_field.html" with f=form.next_of_kin_name %}
+      {% include "identity/_field.html" with f=form.next_of_kin_phone %}
+      {% include "identity/_field.html" with f=form.next_of_kin_relationship %}
+    </fieldset>
+
+    <div id="confirm-new" class="rounded-lg border border-amber-200 bg-amber-50 p-3 space-y-2 {% if not needs_confirm %}hidden{% endif %}">
+      <p class="text-sm text-amber-900">This person may already exist. To register anyway, confirm and say why.</p>
+      <label class="flex items-center gap-2 text-sm">{{ form.confirm_new }} {{ form.confirm_new.label }}</label>
+      {% include "identity/_field.html" with f=form.confirm_reason %}
+    </div>
+
+    <button type="submit" class="inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2 text-white font-medium hover:opacity-90">
+      <i data-lucide="user-plus" class="size-4" aria-hidden="true"></i> Register as new patient
+    </button>
+  </div>
+
+  <section aria-live="polite">
+    <h2 class="text-sm font-semibold text-slate-600 mb-2">Possible existing records</h2>
+    <div id="matches">{% include "identity/_register_matches.html" with searched=rows %}</div>
+  </section>
+</form>
+{% endblock %}
