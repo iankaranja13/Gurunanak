@@ -1,0 +1,97 @@
+{% url 'staffing:roster' as roster_url %}
+<div id="roster-grid" hx-get="{{ grid_url }}" hx-trigger="rosterChanged from:body" hx-target="this" hx-swap="outerHTML">
+  <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+    <div class="flex items-center gap-1 text-sm" role="group" aria-label="Week">
+      <a href="{{ roster_url }}?week={{ prev_week|date:'Y-m-d' }}&{{ filter_qs }}" hx-get="{{ roster_url }}?week={{ prev_week|date:'Y-m-d' }}&{{ filter_qs }}" hx-target="#roster-grid" hx-swap="outerHTML" hx-push-url="true"
+         class="rounded-lg border border-slate-200 bg-white px-2 py-1.5 hover:bg-slate-50" aria-label="Previous week"><i data-lucide="chevron-left" class="size-4" aria-hidden="true"></i></a>
+      <span class="px-2 font-medium tabular-nums">{{ days.0|date:"d M" }} – {{ days.6|date:"d M Y" }}</span>
+      <a href="{{ roster_url }}?week={{ next_week|date:'Y-m-d' }}&{{ filter_qs }}" hx-get="{{ roster_url }}?week={{ next_week|date:'Y-m-d' }}&{{ filter_qs }}" hx-target="#roster-grid" hx-swap="outerHTML" hx-push-url="true"
+         class="rounded-lg border border-slate-200 bg-white px-2 py-1.5 hover:bg-slate-50" aria-label="Next week"><i data-lucide="chevron-right" class="size-4" aria-hidden="true"></i></a>
+      {% if monday != this_week %}
+        <a href="{{ roster_url }}?week={{ this_week|date:'Y-m-d' }}&{{ filter_qs }}" hx-get="{{ roster_url }}?week={{ this_week|date:'Y-m-d' }}&{{ filter_qs }}" hx-target="#roster-grid" hx-swap="outerHTML" hx-push-url="true"
+           class="ml-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 hover:bg-slate-50">This week</a>
+      {% endif %}
+    </div>
+
+    <form method="get" action="{{ roster_url }}" hx-get="{{ roster_url }}" hx-target="#roster-grid" hx-swap="outerHTML" hx-push-url="true" hx-trigger="change"
+          class="flex flex-wrap items-center gap-3 text-sm">
+      <input type="hidden" name="week" value="{{ monday|date:'Y-m-d' }}">
+      <label class="flex items-center gap-2">Ward
+        <select name="ward" class="rounded-lg border border-slate-300 bg-white px-2 py-1.5">
+          <option value="">All wards</option>
+          {% for w in wards %}<option value="{{ w.pk }}" {% if w.pk == ward_id %}selected{% endif %}>{{ w.name }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="flex items-center gap-2">
+        <input type="checkbox" name="leave_only" value="1" {% if leave_only %}checked{% endif %} class="rounded"> Leave only
+      </label>
+      <noscript><button class="rounded-lg border px-3 py-1.5">Apply</button></noscript>
+    </form>
+  </div>
+
+  {% if uncovered_count and not leave_only %}
+    <div class="mb-3">{% include "partials/please_verify.html" with text=uncovered_count|stringformat:"d"|add:" uncovered shift(s) this week" %}</div>
+  {% endif %}
+
+  <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+    <table class="w-full text-xs">
+      <thead class="bg-slate-50 text-left text-slate-500">
+        <tr>
+          <th class="px-3 py-2 w-44">Staff</th>
+          {% for d in days %}
+            <th class="px-2 py-2 {% if d == today %}bg-brand/10 text-brand{% endif %}">{{ d|date:"D" }} <span class="font-normal">{{ d|date:"d M" }}</span></th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+          <tr class="border-t border-slate-100 align-top {% if not row.staff %}bg-red-50/60{% endif %}">
+            <th scope="row" class="px-3 py-2 text-left font-normal">
+              {% if row.staff %}
+                <div class="font-medium text-slate-800 text-sm">{{ row.staff.name }}</div>
+                <div class="text-slate-400">{{ row.staff.get_role_display }}{% if row.staff.ward %} · {{ row.staff.ward.name }}{% endif %}</div>
+              {% else %}
+                <div class="font-semibold text-alert text-sm flex items-center gap-1"><i data-lucide="triangle-alert" class="size-4" aria-hidden="true"></i> Uncovered</div>
+              {% endif %}
+            </th>
+            {% for cell in row.cells %}
+              <td class="px-1.5 py-1.5 space-y-1 {% if cell.day == today %}bg-brand/5{% endif %}">
+                {% if cell.leave %}
+                  {% if cell.leave.status == "approved" %}
+                    <div class="rounded-md bg-slate-200 text-slate-700 px-1.5 py-1 font-medium" title="Approved leave">
+                      <i data-lucide="plane" class="size-3 inline" aria-hidden="true"></i> {% if manager %}{{ cell.leave.get_type_display }} leave{% else %}Leave{% endif %}
+                    </div>
+                  {% else %}
+                    <div class="rounded-md border border-dashed border-amber-400 text-amber-800 px-1.5 py-1" title="Leave requested, not yet decided">Leave requested</div>
+                  {% endif %}
+                {% endif %}
+                {% for sc in cell.shifts %}
+                  <button type="button"
+                          hx-get="{% url 'staffing:shift_panel' sc.shift.pk %}" hx-target="#shift-panel"
+                          class="block w-full text-left rounded-md px-1.5 py-1 border
+                                 {% if sc.shift.status == 'uncovered' %}border-red-300 bg-red-100 text-red-800 font-semibold
+                                 {% elif sc.during_leave %}border-amber-300 bg-amber-50 text-amber-900
+                                 {% elif sc.shift.is_extra %}border-brand-azure/40 bg-brand-azure/10 text-slate-800
+                                 {% else %}border-slate-200 bg-white hover:bg-slate-50 text-slate-700{% endif %}">
+                    <span class="block">{{ sc.shift.ward.name }}</span>
+                    <span class="block text-[11px] opacity-80">{{ sc.label }}{% if sc.shift.is_extra %} · cover{% endif %}</span>
+                    {% if sc.has_pending_offer %}<span class="block text-[11px]">Offer pending</span>{% endif %}
+                    {% if sc.during_leave %}<span class="block text-[11px]">On leave, please verify</span>{% endif %}
+                  </button>
+                {% endfor %}
+              </td>
+            {% endfor %}
+          </tr>
+        {% empty %}
+          <tr><td colspan="8" class="px-3 py-8 text-center text-slate-500">{% if leave_only %}No leave this week.{% else %}No shifts this week for this filter.{% endif %}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="mt-2 flex flex-wrap gap-3 text-[11px] text-slate-500">
+    <span class="flex items-center gap-1"><span class="size-3 rounded bg-red-100 border border-red-300"></span> Uncovered</span>
+    <span class="flex items-center gap-1"><span class="size-3 rounded bg-brand-azure/10 border border-brand-azure/40"></span> Cover / extra shift</span>
+    <span class="flex items-center gap-1"><span class="size-3 rounded bg-slate-200"></span> Approved leave</span>
+    {% if manager %}<span class="flex items-center gap-1"><span class="size-3 rounded border border-dashed border-amber-400"></span> Leave requested</span>{% endif %}
+  </div>
+</div>

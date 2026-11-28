@@ -1,0 +1,22 @@
+<form method="post" enctype="multipart/form-data"
+      action="{% if req %}{% url 'pharmacy:edit' req.pk %}{% else %}{% url 'pharmacy:medicine_requests' %}{% endif %}"
+      hx-post="{% url 'pharmacy:check' %}" hx-trigger="input changed delay:400ms, change" hx-target="#fix-list" hx-encoding="multipart/form-data"
+      class="space-y-3 text-sm">
+  {% csrf_token %}
+  {% if req %}<input type="hidden" name="pk" value="{{ req.pk }}">{% endif %}
+  {% for field in form %}
+    <div>
+      <label for="{{ field.id_for_label }}" class="block text-slate-600 mb-1">{{ field.label }} <span class="text-slate-400">· required</span></label>
+      {{ field }}
+      {% if field.help_text %}<p class="text-xs text-slate-400 mt-1">{{ field.help_text }}</p>{% endif %}
+      {% for err in field.errors %}<p class="text-xs text-alert mt-1">{{ err }}</p>{% endfor %}
+    </div>
+  {% endfor %}
+  <p class="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1">
+    Required fields are an assumption, confirm with hospital: {{ required_labels|join:", " }}.
+  </p>
+
+  <div id="fix-list" aria-live="polite">
+    {% include "pharmacy/_fix_list.html" %}
+  </div>
+</form>

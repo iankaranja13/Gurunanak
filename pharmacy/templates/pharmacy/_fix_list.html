@@ -1,0 +1,19 @@
+{% if fixes %}
+  <div class="rounded-lg border border-amber-200 bg-amber-50 p-3 mb-3">
+    <div class="font-medium text-amber-900 mb-1 flex items-center gap-1"><i data-lucide="list-checks" class="size-4" aria-hidden="true"></i> Before you submit, please fix:</div>
+    <ul class="list-disc pl-5 text-amber-900 space-y-0.5">
+      {% for fix in fixes %}<li>{{ fix }}</li>{% endfor %}
+    </ul>
+  </div>
+{% else %}
+  <div class="rounded-lg border border-emerald-200 bg-emerald-50 p-3 mb-3 text-emerald-800 flex items-center gap-1">
+    <i data-lucide="circle-check" class="size-4" aria-hidden="true"></i> Complete. Ready to send to the pharmacy.
+  </div>
+{% endif %}
+<div class="flex gap-2">
+  <button name="action" value="draft" class="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2">Save draft</button>
+  <button name="action" value="submit" {% if fixes %}disabled aria-disabled="true" title="Fix the items above first"{% endif %}
+          class="flex-1 rounded-lg px-3 py-2 font-medium {% if fixes %}bg-slate-200 text-slate-500 cursor-not-allowed{% else %}bg-brand text-white{% endif %}">
+    Submit to pharmacy
+  </button>
+</div>
