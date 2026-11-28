@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Booking requests{% endblock %}
+{% block content %}
+<header class="mb-5">
+  <h1 class="text-2xl font-semibold">Booking requests</h1>
+  <p class="text-sm text-slate-500">Every phone call and walk-in request gets an owner and a clock until it's confirmed.</p>
+</header>
+
+<div class="grid gap-5 xl:grid-cols-5">
+  <section class="xl:col-span-3" aria-labelledby="open-h">
+    <h2 id="open-h" class="font-medium mb-2">Waiting for a slot <span class="text-slate-400">({{ open_requests|length }})</span></h2>
+    <div class="rounded-xl border border-slate-200 bg-white divide-y divide-slate-100">
+      {% for r, age in open_requests %}
+      <a href="{% url 'frontdesk:booking_detail' r.pk %}" class="flex items-start gap-3 p-4 hover:bg-slate-50">
+        <div class="flex-1 min-w-0">
+          <div class="font-medium">{% if r.patient %}{{ r.patient.full_name }} <span class="font-mono text-xs text-slate-500">{{ r.patient.gnh_id }}</span>{% else %}{{ r.caller_name }}{% endif %}</div>
+          <p class="text-sm text-slate-600 truncate">"{{ r.raw_text }}"</p>
+          <div class="mt-1 flex flex-wrap gap-2 text-xs text-slate-500">
+            <span>{{ r.get_channel_display }}</span>
+            {% if r.language == "sw" %}<span class="rounded bg-slate-100 px-1.5">Kiswahili</span>{% endif %}
+            <span>{% if r.matched_clinic %}→ {{ r.matched_clinic.name }}{% else %}<span class="text-amber-700">No clinic matched</span>{% endif %}</span>
+          </div>
+        </div>
+        <span class="shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums {% if age >= overdue_hours %}bg-red-100 text-alert{% else %}bg-slate-100 text-slate-700{% endif %}"
+              title="Hours since the request was taken">{{ age|floatformat:0 }}h</span>
+      </a>
+      {% empty %}
+      <p class="p-6 text-center text-sm text-slate-500">No requests waiting. Nice.</p>
+      {% endfor %}
+    </div>
+    <p class="mt-2 text-xs text-slate-500">Red after {{ overdue_hours }}h unconfirmed (assumption).</p>
+
+    {% if confirmed_today %}
+    <h2 class="font-medium mt-6 mb-2">Confirmed for today</h2>
+    <ul class="rounded-xl border border-slate-200 bg-white divide-y divide-slate-100 text-sm">
+      {% for r in confirmed_today %}
+      <li class="flex justify-between gap-3 px-4 py-2">
+        <span>{% if r.patient %}{{ r.patient.full_name }}{% else %}{{ r.caller_name }}{% endif %}</span>
+        <span class="text-slate-500">{{ r.matched_clinic.name }} · {{ r.slot.start|date:"H:i" }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </section>
+
+  <section class="xl:col-span-2" aria-labelledby="new-h">
+    <h2 id="new-h" class="font-medium mb-2">New request</h2>
+    <form method="post" class="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
+      {% csrf_token %}
+      {% for field in form %}
+        <div>
+          <label for="{{ field.id_for_label }}" class="text-sm">{{ field.label }}</label>
+          {{ field }}
+          {% for error in field.errors %}<p class="mt-1 text-xs text-alert" role="alert">{{ error }}</p>{% endfor %}
+        </div>
+        {% if field.name == "raw_text" %}
+          <div id="clinic-suggest" hx-get="{% url 'frontdesk:booking_suggest' %}" hx-trigger="keyup changed delay:300ms from:#{{ field.id_for_label }}" hx-include="#{{ field.id_for_label }}" aria-live="polite"></div>
+        {% endif %}
+      {% endfor %}
+      <button class="w-full rounded-lg bg-brand text-white py-2 text-sm font-medium hover:bg-brand-azure">Save request</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

@@ -13,6 +13,8 @@ from django.core.management import call_command
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
+from frontdesk import seed as frontdesk_seed
+
 
 class Command(BaseCommand):
     help = "Load the synthetic demo dataset."
@@ -20,5 +22,6 @@ class Command(BaseCommand):
     @transaction.atomic
     def handle(self, *args, **options):
         call_command("create_demo_users")
+        frontdesk_seed.seed()  # Nelson: clinics, keywords, slots, booking requests
         # Delton: add one function per app below, e.g. seed_clinical(), seed_identity(), ...
         self.stdout.write(self.style.WARNING("seed_demo: only demo users so far — Delton adds the rest."))
