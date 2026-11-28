@@ -18,7 +18,7 @@ from identity.models import Band, Patient
 from identity.resolver import PersonFields, find_candidates, generate_candidates
 from identity.services import create_patient
 
-REGISTER_ROLES = (Role.RECEPTIONIST, Role.SUPERVISOR, Role.ADMIN)
+REGISTER_ROLES = (Role.RECEPTIONIST, Role.ADMIN)  # PRD §3.2: reception registers; admin scoped
 CREATE_ATTEMPTS = 3
 
 

@@ -88,7 +88,7 @@ class RegisterTest(TestCase):
         for role in Role.values:
             u = get_user_model().objects.create_user(username=f"u-{role}", password="x", role=role)
             self.client.force_login(u)
-            allowed = role in (Role.RECEPTIONIST, Role.SUPERVISOR, Role.ADMIN)
+            allowed = role in (Role.RECEPTIONIST, Role.ADMIN)
             for url in (reverse("identity:register"), reverse("identity:register_check")):
                 self.assertEqual(self.client.get(url).status_code, 200 if allowed else 403, (role, url))
             r = self.client.post(reverse("identity:register"), {"first_name": "X", "last_name": "Y"})
