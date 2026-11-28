@@ -1,0 +1,27 @@
+{% with lv=row.leave %}
+<tr id="leave-{{ lv.pk }}" class="border-t border-slate-100 align-top">
+  <td class="px-3 py-2">
+    <div class="font-medium">{{ lv.staff.name }}</div>
+    <div class="text-xs text-slate-400">{{ lv.staff.get_role_display }}{% if lv.staff.ward %} · {{ lv.staff.ward.name }}{% endif %}</div>
+  </td>
+  <td class="px-3 py-2 whitespace-nowrap">{{ lv.start_date|date:"D d M" }} – {{ lv.end_date|date:"D d M Y" }}</td>
+  <td class="px-3 py-2">{{ lv.get_type_display }}</td>
+  <td class="px-3 py-2">
+    <span class="inline-block rounded-full border px-2 py-0.5 text-xs
+      {% if lv.status == 'approved' %}bg-emerald-50 text-emerald-800 border-emerald-200{% elif lv.status == 'rejected' %}bg-slate-100 text-slate-700 border-slate-300{% else %}bg-amber-50 text-amber-800 border-amber-200{% endif %}">{{ lv.get_status_display }}</span>
+    {% if lv.approved_by %}<div class="text-xs text-slate-400 mt-0.5">by {{ lv.approved_by }}</div>{% endif %}
+    {% if row.clashes and lv.status != 'rejected' %}
+      <div class="mt-1">{% include "partials/please_verify.html" with text=row.clashes|length|stringformat:"d"|add:" rostered shift(s) during this leave" %}</div>
+    {% endif %}
+  </td>
+  <td class="px-3 py-2 text-right whitespace-nowrap">
+    {% if manager and lv.status == 'pending' %}
+      <form hx-post="{% url 'staffing:leave_decide' lv.pk %}" hx-target="#leave-{{ lv.pk }}" hx-swap="outerHTML" method="post" action="{% url 'staffing:leave_decide' lv.pk %}" class="inline-flex gap-2">
+        {% csrf_token %}
+        <button name="decision" value="approve" class="rounded-lg bg-brand px-3 py-1 text-white text-xs">Approve</button>
+        <button name="decision" value="reject" class="rounded-lg border border-slate-300 px-3 py-1 text-xs">Reject</button>
+      </form>
+    {% endif %}
+  </td>
+</tr>
+{% endwith %}

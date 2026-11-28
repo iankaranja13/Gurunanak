@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}New visit note{% endblock %}
+{% block content %}
+<a href="{% url 'clinical:visit_notes' %}" class="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-800 mb-3">
+  <i data-lucide="arrow-left" class="size-4" aria-hidden="true"></i>Visit notes
+</a>
+<h1 class="text-2xl font-semibold mb-3">New visit note</h1>
+{% include "clinical/_visit_header.html" %}
+
+<div class="grid gap-6 lg:grid-cols-2">
+  <form method="post" class="rounded-xl border border-slate-200 bg-white p-4">
+    {% csrf_token %}
+    <label for="raw_text" class="block font-semibold mb-1">Your notes</label>
+    <p class="text-xs text-slate-500 mb-2">Short notes are fine. Headings like <code>C/O:</code>, <code>Hx:</code>, <code>O/E:</code>, <code>Plan:</code> help, but aren't needed.</p>
+    <textarea id="raw_text" name="raw_text" rows="14" required autofocus
+      class="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+      placeholder="c/o fever and cough x3 days.&#10;Known asthmatic, on salbutamol.&#10;T 38.4, RR 24, SpO2 95%. Chest: scattered wheeze.&#10;Plan: nebulise salbutamol, FBC, review in 2 days."
+      hx-post="{% url 'clinical:note_preview' %}" hx-trigger="input changed delay:400ms, load" hx-target="#preview">{{ raw_text }}</textarea>
+    <div class="mt-3 flex items-center gap-3">
+      <button class="inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white hover:opacity-90">
+        <i data-lucide="list-tree" class="size-4" aria-hidden="true"></i>Sort into a draft
+      </button>
+      <span class="text-xs text-slate-500">You'll check and edit before signing.</span>
+    </div>
+  </form>
+
+  <section aria-labelledby="preview-h">
+    <h2 id="preview-h" class="font-semibold mb-2">Preview</h2>
+    <div id="preview" aria-live="polite"><p class="text-sm text-slate-400">Start typing to see the sections.</p></div>
+  </section>
+</div>
+
+{% if signed_notes %}
+  <section class="mt-6">
+    <h2 class="font-semibold mb-2">Signed notes for this visit</h2>
+    <ul class="text-sm space-y-1">
+      {% for n in signed_notes %}
+        <li><a class="text-brand-azure hover:underline" href="{% url 'clinical:note_edit' n.pk %}">Signed by {{ n.signed_by }} · {{ n.signed_at|date:"d M H:i" }}</a></li>
+      {% endfor %}
+    </ul>
+  </section>
+{% endif %}
+{% endblock %}

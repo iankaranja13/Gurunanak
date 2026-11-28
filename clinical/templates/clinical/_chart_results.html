@@ -1,0 +1,21 @@
+{# Chart search results (HTMX fragment). Clinical roles only — the view enforces it. #}
+{% if query and results %}
+  <ul class="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+    {% for patient in results %}
+      <li>
+        <a href="{% url 'clinical:chart_detail' patient.gnh_id %}" class="flex items-center justify-between gap-3 px-4 py-3 hover:bg-slate-50 focus:outline-none focus-visible:bg-brand/5">
+          <span class="flex items-center gap-3 min-w-0">
+            <span class="grid place-items-center size-9 rounded-full bg-brand/10 text-brand font-semibold text-sm" aria-hidden="true">{{ patient.first_name|slice:":1" }}{{ patient.last_name|slice:":1" }}</span>
+            <span class="min-w-0">
+              <span class="block font-medium truncate">{{ patient.full_name }}</span>
+              <span class="block text-xs text-slate-500"><span class="font-mono">{{ patient.gnh_id }}</span>{% if patient.date_of_birth %} · born {{ patient.date_of_birth|date:"j M Y" }}{% if patient.dob_is_estimated %} (estimated){% endif %}{% endif %} · {{ patient.get_sex_display }}</span>
+            </span>
+          </span>
+          <i data-lucide="chevron-right" class="size-4 text-slate-400" aria-hidden="true"></i>
+        </a>
+      </li>
+    {% endfor %}
+  </ul>
+{% elif query %}
+  <p class="rounded-2xl border border-dashed border-slate-300 bg-white px-4 py-6 text-center text-sm text-slate-500">No patient matches “{{ query }}”.</p>
+{% endif %}

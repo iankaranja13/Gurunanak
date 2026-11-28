@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Visit note{% endblock %}
+{% block content %}
+<a href="{% url 'clinical:visit_notes' %}" class="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-800 mb-3">
+  <i data-lucide="arrow-left" class="size-4" aria-hidden="true"></i>Visit notes
+</a>
+<div class="flex flex-wrap items-center gap-3 mb-3">
+  <h1 class="text-2xl font-semibold">Visit note</h1>
+  {% if signed %}
+    <span class="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs text-emerald-800"><i data-lucide="badge-check" class="size-3" aria-hidden="true"></i>Signed by {{ note.signed_by }} · {{ note.signed_at|date:"d M Y H:i" }}</span>
+  {% else %}
+    {% include "partials/please_verify.html" with text="Draft, not signed" %}
+  {% endif %}
+</div>
+{% include "clinical/_visit_header.html" %}
+
+<div class="grid gap-6 lg:grid-cols-[1fr_22rem]">
+  <form method="post" class="space-y-3" id="note-form">
+    {% csrf_token %}
+    {% if not signed and missing %}
+      <div class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+        <strong>Missing:</strong> {{ missing|join:", " }}. Add it if it was done, or leave it blank — nothing is filled in for you.
+      </div>
+    {% endif %}
+    {% for s in sections %}
+      <div class="rounded-xl border {% if s.missing %}border-dashed border-amber-300{% else %}border-slate-200{% endif %} bg-white p-3">
+        <label for="section_{{ s.key }}" class="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-slate-500">
+          {{ s.label }}
+          {% if s.missing %}<span class="normal-case font-normal text-amber-800">Missing</span>{% endif %}
+        </label>
+        {% if signed %}
+          <p class="mt-1 whitespace-pre-line text-sm">{{ s.text|default:"—" }}</p>
+        {% else %}
+          <textarea id="section_{{ s.key }}" name="section_{{ s.key }}" rows="3" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">{{ s.text }}</textarea>
+        {% endif %}
+      </div>
+    {% endfor %}
+    {% if not signed %}
+      <div class="flex flex-wrap items-center gap-2">
+        <button name="action" value="sign" class="inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white hover:opacity-90"
+          onclick="return confirm('Sign this note? It can\'t be changed after signing.')">
+          <i data-lucide="signature" class="size-4" aria-hidden="true"></i>Sign note
+        </button>
+        <button name="action" value="save" class="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm hover:bg-slate-50">
+          <i data-lucide="save" class="size-4" aria-hidden="true"></i>Save draft
+        </button>
+      </div>
+    {% endif %}
+  </form>
+
+  <aside class="space-y-4">
+    <section class="rounded-xl border border-slate-200 bg-white p-4">
+      <h2 class="font-semibold text-sm mb-1">What you typed</h2>
+      <p class="text-xs text-slate-500 mb-2">Every line in the sections comes from here, unchanged.</p>
+      {% if signed %}
+        <pre class="whitespace-pre-wrap rounded-lg bg-slate-50 p-2 font-mono text-xs">{{ note.raw_text }}</pre>
+      {% else %}
+        <form method="post">
+          {% csrf_token %}
+          <label for="raw_text" class="sr-only">Your notes</label>
+          <textarea id="raw_text" name="raw_text" rows="10" class="w-full rounded-lg border border-slate-300 px-2 py-1 font-mono text-xs">{{ note.raw_text }}</textarea>
+          <button name="action" value="resort" class="mt-2 inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs hover:bg-slate-50"
+            onclick="return confirm('Sort again from these notes? Edits you made to the sections will be replaced.')">
+            <i data-lucide="list-tree" class="size-3" aria-hidden="true"></i>Sort again
+          </button>
+        </form>
+      {% endif %}
+    </section>
+  </aside>
+</div>
+{% endblock %}
