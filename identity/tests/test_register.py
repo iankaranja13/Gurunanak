@@ -74,6 +74,16 @@ class RegisterTest(TestCase):
         entry = AuditLog.objects.get(action="registration.opened_existing")
         self.assertEqual(entry.details["gnh_id"], self.mary.gnh_id)
 
+    def test_national_id_typed_with_spaces_is_found(self):
+        mohamed = create_patient(first_name="Mohamed", last_name="Abdi", national_id="33190372")
+        r = self.client.get(reverse("identity:register_check"), {"national_id": "3319 0372"})
+        self.assertIn(mohamed.gnh_id, r.content.decode())
+
+    def test_open_existing_with_bad_id_is_404_not_500(self):
+        for bad in ("abc", "999999"):
+            self.assertEqual(self.client.post(reverse("identity:register"), {"open_existing": bad}).status_code, 404)
+        self.assertFalse(AuditLog.objects.filter(action="registration.opened_existing").exists())
+
     def test_permissions(self):
         for role in Role.values:
             u = get_user_model().objects.create_user(username=f"u-{role}", password="x", role=role)

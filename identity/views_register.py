@@ -6,7 +6,7 @@ The server re-runs the duplicate check on every POST; the HTMX partial is adviso
 
 from django.contrib import messages
 from django.db import IntegrityError, OperationalError
-from django.http import HttpRequest, HttpResponse
+from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_GET
 
@@ -70,7 +70,10 @@ def register(request: HttpRequest) -> HttpResponse:
         return render(request, "identity/register.html", {"form": RegistrationForm(), "rows": []})
 
     if request.POST.get("open_existing"):  # the button's value is the existing patient's pk
-        patient = get_object_or_404(Patient, pk=request.POST["open_existing"])
+        pk = request.POST["open_existing"]
+        if not pk.isdigit():
+            raise Http404("No such patient")
+        patient = get_object_or_404(Patient, pk=pk)
         query = _query_from(request.POST)
         candidates = find_candidates(query, limit=5) if query else []
         match = next((r for p, r in candidates if p.pk == patient.pk), None)

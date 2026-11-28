@@ -578,8 +578,9 @@ def _prefilter(q: PersonFields):
     phone = normalise_phone(q.phone)
     if phone:
         cond |= Q(phone=phone)
-    if q.national_id and normalise_national_id(q.national_id):
-        cond |= Q(national_id__iexact=q.national_id.strip())
+    nid = normalise_national_id(q.national_id)
+    if nid:
+        cond |= Q(national_id__iexact=nid)
     for tok in set(clean_name_tokens(" ".join((q.first_name, q.middle_name, q.last_name)))):
         if len(tok) >= 3:
             cond |= Q(last_name__istartswith=tok[:3]) | Q(first_name__istartswith=tok[:3])
