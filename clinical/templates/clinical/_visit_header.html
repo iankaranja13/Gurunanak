@@ -1,0 +1,6 @@
+<div class="rounded-xl border border-slate-200 bg-white px-4 py-3 mb-4 flex flex-wrap gap-x-6 gap-y-1 text-sm">
+  <div><span class="text-slate-500">Patient</span> <strong>{{ visit.patient.full_name }}</strong> <span class="font-mono text-xs text-slate-500">{{ visit.patient.gnh_id }}</span></div>
+  <div><span class="text-slate-500">Visit</span> {{ visit.time|date:"D d M Y, H:i" }}</div>
+  <div><span class="text-slate-500">Clinic</span> {{ visit.clinic }}</div>
+  <div><span class="text-slate-500">Clinician</span> {{ visit.clinician }}</div>
+</div>
