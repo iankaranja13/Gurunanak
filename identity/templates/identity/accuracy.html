@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Accuracy{% endblock %}
+{% block content %}
+<h1 class="text-2xl font-semibold">Matching accuracy</h1>
+<p class="text-slate-500 mb-6">How well the resolver finds the duplicates we planted in the synthetic data, with known answers. Plain arithmetic, no AI.</p>
+
+{% if ev.status == "no_truth" %}
+  <div class="rounded-xl border border-dashed border-slate-300 bg-white p-6 max-w-2xl text-sm">
+    No answer key yet. The seed script writes <code class="font-mono">identity/data/planted_duplicates.csv</code> (columns <code>gnh_a,gnh_b</code>). Run <code class="font-mono">make reset</code>.
+  </div>
+{% elif ev.status == "resolver_not_ready" %}
+  <div class="rounded-xl border border-dashed border-slate-300 bg-white p-6 max-w-2xl text-sm">
+    {{ ev.true_pairs }} planted duplicate pairs across {{ ev.patients }} patients are ready. The resolver's scoring isn't switched on yet.
+  </div>
+{% else %}
+  <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-6">
+    <div class="rounded-xl border border-slate-200 bg-white p-4">
+      <div class="text-xs text-slate-500">Precision · likely band</div>
+      <div class="text-3xl font-semibold text-brand">{% widthratio ev.likely.precision 1 100 %}%</div>
+      <div class="text-xs text-slate-500">Of pairs called "likely same person", how many really are</div>
+    </div>
+    <div class="rounded-xl border border-slate-200 bg-white p-4">
+      <div class="text-xs text-slate-500">Recall · likely band</div>
+      <div class="text-3xl font-semibold text-brand">{% widthratio ev.likely.recall 1 100 %}%</div>
+      <div class="text-xs text-slate-500">Of planted duplicates, how many land in "likely"</div>
+    </div>
+    <div class="rounded-xl border border-slate-200 bg-white p-4">
+      <div class="text-xs text-slate-500">Caught for staff · likely + review</div>
+      <div class="text-3xl font-semibold">{% widthratio ev.flagged.recall 1 100 %}%</div>
+      <div class="text-xs text-slate-500">Planted duplicates a person gets to see</div>
+    </div>
+    <div class="rounded-xl border border-slate-200 bg-white p-4">
+      <div class="text-xs text-slate-500">Test set</div>
+      <div class="text-3xl font-semibold">{{ ev.true_pairs }}</div>
+      <div class="text-xs text-slate-500">planted pairs in {{ ev.patients }} patients ({{ ev.pairs_scored }} pairs scored)</div>
+    </div>
+  </div>
+
+  <div class="rounded-xl border border-slate-200 bg-white p-4 mb-6 max-w-xl">
+    <h2 class="font-semibold mb-2">Likely band, counted</h2>
+    <table class="text-sm w-full"><tbody>
+      <tr><td class="py-1 text-slate-500">Correct matches (true positives)</td><td class="text-right font-mono">{{ ev.likely.true_positives }}</td></tr>
+      <tr><td class="py-1 text-slate-500">False alarms (false positives)</td><td class="text-right font-mono">{{ ev.likely.false_positives }}</td></tr>
+      <tr><td class="py-1 text-slate-500">Not in likely band (false negatives)</td><td class="text-right font-mono">{{ ev.likely.false_negatives }}</td></tr>
+    </tbody></table>
+    <p class="text-xs text-slate-500 mt-2">Nothing is ever merged automatically: even a "likely" match waits for staff to confirm.</p>
+  </div>
+
+  {% include "identity/_accuracy_pairs.html" with title="False alarms" hint="Called likely, but different people" rows=ev.false_alarms empty="None." %}
+  {% include "identity/_accuracy_pairs.html" with title="Sent to review" hint="Planted duplicates scored as 'needs review': a person decides" rows=ev.in_review empty="None." %}
+  {% include "identity/_accuracy_pairs.html" with title="Missed" hint="Planted duplicates scored as different people" rows=ev.missed empty="None missed." %}
+{% endif %}
+{% endblock %}

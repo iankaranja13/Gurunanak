@@ -17,7 +17,7 @@ NAV_ITEMS = [
         "Discharge follow-up",
         "outreach:follow_ups",
         "phone-call",
-        roles=frozenset({Role.RECEPTIONIST, Role.NURSE, Role.SUPERVISOR, Role.ADMIN}),
+        roles=frozenset({Role.RECEPTIONIST, Role.NURSE, Role.DOCTOR, Role.SUPERVISOR, Role.ADMIN}),
         section="Tier 2",
         order=20,
         enabled=True,

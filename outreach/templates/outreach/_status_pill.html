@@ -1,0 +1,5 @@
+{# Usage: {% include "outreach/_status_pill.html" with status=r.status label=r.get_status_display %} #}
+<span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium
+  {% if status == 'booked' or status == 'done' %}bg-emerald-50 text-emerald-700 border border-emerald-200
+  {% elif status == 'unreachable' or status == 'escalated' %}bg-amber-50 text-amber-800 border border-amber-200
+  {% else %}bg-slate-100 text-slate-700 border border-slate-200{% endif %}">{{ label }}</span>

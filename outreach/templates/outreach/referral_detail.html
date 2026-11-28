@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block title %}{{ referral.participant_name }}{% endblock %}
+{% block content %}
+<a href="{% url 'outreach:camp_detail' referral.camp.pk %}" class="text-sm text-slate-500 hover:text-brand">← {{ referral.camp.name }}</a>
+<div class="flex flex-wrap items-center gap-3 mt-1 mb-6">
+  <h1 class="text-2xl font-semibold">{{ referral.participant_name }}</h1>
+  {% include "outreach/_status_pill.html" with status=referral.status label=referral.get_status_display %}
+</div>
+
+<div class="grid gap-6 lg:grid-cols-3">
+  <section class="lg:col-span-2 space-y-6">
+    {# ---- Who is this? ---- #}
+    <div class="rounded-xl border border-slate-200 bg-white p-4">
+      <h2 class="font-semibold mb-3 flex items-center gap-2"><i data-lucide="fingerprint" class="size-4 text-brand" aria-hidden="true"></i>Hospital record</h2>
+      {% if referral.linked_patient %}
+        <div class="flex items-center justify-between gap-4 rounded-lg bg-emerald-50 border border-emerald-200 p-3">
+          <div>
+            <div class="font-medium">{{ referral.linked_patient.full_name }} <span class="font-mono text-xs text-slate-600">{{ referral.linked_patient.gnh_id }}</span></div>
+            <div class="text-xs text-slate-600">Linked by staff. The camp record and the hospital record are both kept as they are.</div>
+          </div>
+          <form method="post" action="{% url 'outreach:referral_unlink' referral.pk %}">{% csrf_token %}
+            <button class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs hover:bg-slate-50">Undo link</button>
+          </form>
+        </div>
+        {% if appointment %}
+          <p class="mt-3 text-sm flex items-center gap-2"><i data-lucide="calendar-check" class="size-4 text-emerald-600" aria-hidden="true"></i>
+            Upcoming appointment: {{ appointment.clinic }} on {{ appointment.start|date:"D d M, H:i" }}.</p>
+        {% endif %}
+      {% elif not resolver_ready %}
+        <p class="text-sm text-slate-600">Matching isn't available yet. Link by Patient ID below.</p>
+      {% else %}
+        <p class="text-sm text-slate-600 mb-3">Possible existing records. Nothing is linked until you confirm.</p>
+        <div class="space-y-3">
+        {% for patient, result in candidates %}
+          <div class="rounded-lg border border-slate-200 p-3">
+            <div class="flex items-center justify-between gap-3">
+              <div>
+                <div class="font-medium">{{ patient.full_name }} <span class="font-mono text-xs text-slate-500">{{ patient.gnh_id }}</span></div>
+                <div class="text-xs text-slate-500">{{ result.band.label|default:result.band }}</div>
+              </div>
+              <div class="flex items-center gap-3">
+                <span class="text-xl font-semibold {% if result.band == 'likely' %}text-brand{% else %}text-amber-700{% endif %}">{{ result.score }}%</span>
+                <form method="post" action="{% url 'outreach:referral_link' referral.pk %}">{% csrf_token %}
+                  <input type="hidden" name="gnh_id" value="{{ patient.gnh_id }}">
+                  <input type="hidden" name="score" value="{{ result.score }}"><input type="hidden" name="band" value="{{ result.band }}">
+                  <button class="rounded-lg bg-brand px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-azure">This is them</button>
+                </form>
+              </div>
+            </div>
+            <details class="mt-2 text-xs"><summary class="cursor-pointer text-slate-500">Why we matched these</summary>
+              <table class="mt-2 w-full"><tbody>
+                {% for key, fs in result.reasons.items %}
+                  <tr class="border-t border-slate-100"><td class="py-1 pr-2 capitalize text-slate-500">{{ key|cut:"_" }}</td><td class="py-1">{{ fs.note }}</td>
+                    <td class="py-1 text-right font-mono {% if fs.points < 0 %}text-alert{% endif %}">{% if fs.points > 0 %}+{% endif %}{{ fs.points }}</td></tr>
+                {% endfor %}
+              </tbody></table>
+            </details>
+          </div>
+        {% empty %}
+          <p class="text-sm text-slate-500">No likely existing record found. They may be new to the hospital.
+            <a class="text-brand hover:underline" href="{% url 'identity:register' %}">Register them</a> when they arrive, then link here.</p>
+        {% endfor %}
+        </div>
+      {% endif %}
+      {% if not referral.linked_patient %}
+        <form method="post" action="{% url 'outreach:referral_link' referral.pk %}" class="mt-4 flex gap-2">{% csrf_token %}
+          <input name="gnh_id" placeholder="GNH-2026-0142" class="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono" aria-label="Patient ID">
+          <button class="rounded-lg border border-slate-300 px-3 py-2 text-sm hover:bg-slate-50">Link by Patient ID</button>
+        </form>
+      {% endif %}
+    </div>
+
+    {# ---- Calls ---- #}
+    <div class="rounded-xl border border-slate-200 bg-white">
+      <h2 class="font-semibold px-4 py-3 border-b border-slate-100">Calls</h2>
+      <ul class="divide-y divide-slate-100 text-sm">
+        {% for a in attempts %}
+          <li class="px-4 py-2 flex justify-between gap-3"><span>{{ a.get_outcome_display }}{% if a.note %} · <span class="text-slate-500">{{ a.note }}</span>{% endif %}</span>
+            <span class="text-xs text-slate-500 whitespace-nowrap">{{ a.time|date:"d M H:i" }} · {{ a.staff }}</span></li>
+        {% empty %}
+          <li class="px-4 py-4 text-slate-500">No calls logged yet.</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </section>
+
+  <aside class="space-y-4">
+    <div class="rounded-xl border border-slate-200 bg-white p-4 text-sm space-y-2">
+      <h2 class="font-semibold">Referral</h2>
+      <div><span class="text-slate-500">Phone</span> <span class="font-mono">{{ referral.participant_phone|default:"—" }}</span></div>
+      <div><span class="text-slate-500">Date of birth</span> {{ referral.participant_dob|date:"d M Y"|default:"—" }}</div>
+      <div><span class="text-slate-500">Referred to</span> {{ referral.referred_to|default:"—" }}</div>
+      {% if show_reason %}<div><span class="text-slate-500">Reason</span> {{ referral.reason }}</div>
+      {% else %}<div class="text-xs text-slate-400">Referral reason is visible to clinical staff only.</div>{% endif %}
+    </div>
+
+    <div class="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+      <h2 class="font-semibold">Update</h2>
+      {% if referral.status != statuses.BOOKED %}
+      <form method="post" action="{% url 'outreach:referral_status' referral.pk %}">{% csrf_token %}
+        <input type="hidden" name="status" value="{{ statuses.BOOKED }}">
+        <button class="w-full rounded-lg bg-brand px-3 py-2 text-sm font-medium text-white hover:bg-brand-azure">Reached them: booked</button>
+      </form>
+      {% endif %}
+      {% if referral.status == statuses.WAITING %}
+      <form method="post" action="{% url 'outreach:referral_no_answer' referral.pk %}" class="space-y-2">{% csrf_token %}
+        {{ note_form.note }}
+        <button class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm hover:bg-slate-50">Called, no answer</button>
+        <p class="text-xs text-slate-500">Marked unreachable after {{ max_attempts }} unanswered calls.</p>
+      </form>
+      {% else %}
+      <form method="post" action="{% url 'outreach:referral_status' referral.pk %}">{% csrf_token %}
+        <input type="hidden" name="status" value="{{ statuses.WAITING }}">
+        <button class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm hover:bg-slate-50">Back to waiting</button>
+      </form>
+      {% endif %}
+    </div>
+  </aside>
+</div>
+{% endblock %}

@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Discharge follow-up{% endblock %}
+{% block content %}
+<h1 class="text-2xl font-semibold">Discharge follow-up</h1>
+<p class="text-slate-500 mb-4">Every discharge creates a call task. "Worse", or no answer after {{ max_attempts }} tries, goes to escalations.</p>
+
+<nav class="flex gap-2 mb-4 text-sm" aria-label="Follow-up lists">
+  <a href="?tab=due" class="rounded-full px-3 py-1 border {% if tab == 'due' %}bg-brand text-white border-brand{% else %}bg-white border-slate-300{% endif %}">To call {{ counts.due }}</a>
+  <a href="?tab=escalated" class="rounded-full px-3 py-1 border {% if tab == 'escalated' %}bg-amber-500 text-white border-amber-500{% else %}bg-white border-slate-300{% endif %}">Escalations {{ counts.escalated }}</a>
+  <a href="?tab=done" class="rounded-full px-3 py-1 border {% if tab == 'done' %}bg-brand text-white border-brand{% else %}bg-white border-slate-300{% endif %}">Done {{ counts.done }}</a>
+</nav>
+
+{% if missing %}
+<div class="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm">
+  <p class="font-medium mb-2">Discharged without a follow-up task:</p>
+  <ul class="space-y-1">
+    {% for adm in missing %}
+      <li class="flex items-center justify-between gap-3">
+        <span>{{ adm.patient.full_name }} <span class="font-mono text-xs">{{ adm.patient.gnh_id }}</span> · {{ adm.bed.ward }} · discharged {{ adm.discharged_at|date:"d M" }}</span>
+        <form method="post">{% csrf_token %}<input type="hidden" name="admission" value="{{ adm.pk }}">
+          <button class="rounded-lg bg-brand px-2 py-1 text-xs text-white">Create follow-up</button></form>
+      </li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+<div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+  <table class="w-full text-sm">
+    <thead class="bg-slate-50 text-left text-slate-500">
+      <tr><th class="px-3 py-2">Patient</th><th class="px-3 py-2">Phone</th><th class="px-3 py-2">Discharged from</th><th class="px-3 py-2">Due</th><th class="px-3 py-2">Next clinic · doctor</th><th class="px-3 py-2">{% if tab == 'escalated' %}Why{% else %}Calls{% endif %}</th></tr>
+    </thead>
+    <tbody>
+    {% if tab == 'escalated' %}
+      {% for f, why in escalations %}
+        <tr class="border-t border-slate-100">
+          <td class="px-3 py-2"><a class="font-medium text-brand hover:underline" href="{% url 'outreach:follow_up_detail' f.pk %}">{{ f.patient.full_name }}</a><div class="font-mono text-xs text-slate-500">{{ f.patient.gnh_id }}</div></td>
+          <td class="px-3 py-2 font-mono text-xs">{{ f.patient.phone|default:"—" }}</td>
+          <td class="px-3 py-2 text-xs">{{ f.admission.bed.ward }}<div class="text-slate-500">{{ f.admission.discharged_at|date:"d M" }}</div></td>
+          <td class="px-3 py-2 text-xs">{{ f.due_date|date:"d M" }}</td>
+          <td class="px-3 py-2 text-xs">{{ f.next_clinic|default:"—" }}<div class="text-slate-500">{{ f.doctor|default:"" }}</div></td>
+          <td class="px-3 py-2">{% include "partials/please_verify.html" with text=why %}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="6" class="px-3 py-6 text-center text-slate-500">No escalations.</td></tr>
+      {% endfor %}
+    {% else %}
+      {% for f in rows %}
+        <tr class="border-t border-slate-100">
+          <td class="px-3 py-2"><a class="font-medium text-brand hover:underline" href="{% url 'outreach:follow_up_detail' f.pk %}">{{ f.patient.full_name }}</a><div class="font-mono text-xs text-slate-500">{{ f.patient.gnh_id }}</div></td>
+          <td class="px-3 py-2 font-mono text-xs">{{ f.patient.phone|default:"—" }}</td>
+          <td class="px-3 py-2 text-xs">{{ f.admission.bed.ward }}<div class="text-slate-500">{{ f.admission.discharged_at|date:"d M" }}</div></td>
+          <td class="px-3 py-2 text-xs {% if tab == 'due' and f.due_date < today %}text-alert font-medium{% endif %}">{{ f.due_date|date:"d M" }}{% if tab == 'due' and f.due_date < today %}<div>overdue</div>{% elif tab == 'due' and f.due_date == today %}<div class="text-brand">today</div>{% endif %}</td>
+          <td class="px-3 py-2 text-xs">{{ f.next_clinic|default:"—" }}<div class="text-slate-500">{{ f.doctor|default:"" }}</div></td>
+          <td class="px-3 py-2 text-xs">{{ f.attempt_count }}{% if f.no_answer_count %} <span class="text-slate-500">({{ f.no_answer_count }} no answer)</span>{% endif %}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="6" class="px-3 py-6 text-center text-slate-500">{% if tab == 'due' %}No calls due.{% else %}Nothing here yet.{% endif %}</td></tr>
+      {% endfor %}
+    {% endif %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

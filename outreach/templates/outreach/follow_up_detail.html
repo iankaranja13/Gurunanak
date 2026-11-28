@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Follow-up · {{ f.patient.full_name }}{% endblock %}
+{% block content %}
+<a href="{% url 'outreach:follow_ups' %}" class="text-sm text-slate-500 hover:text-brand">← Discharge follow-up</a>
+<div class="flex flex-wrap items-center gap-3 mt-1 mb-1">
+  <h1 class="text-2xl font-semibold">{{ f.patient.full_name }}</h1>
+  <span class="font-mono text-sm text-slate-500">{{ f.patient.gnh_id }}</span>
+  {% include "outreach/_status_pill.html" with status=f.status label=f.get_status_display %}
+</div>
+{% if escalation_reason %}<div class="mb-4">{% include "partials/please_verify.html" with text=escalation_reason %}</div>{% endif %}
+
+<div class="grid gap-6 lg:grid-cols-3 mt-4">
+  <section class="lg:col-span-2 space-y-6">
+    <div class="rounded-xl border border-slate-200 bg-white p-4 grid sm:grid-cols-2 gap-3 text-sm">
+      <div><div class="text-slate-500 text-xs">Phone</div><div class="font-mono">{{ f.patient.phone|default:"—" }}</div></div>
+      <div><div class="text-slate-500 text-xs">Next of kin</div><div>{{ f.patient.next_of_kin_name|default:"—" }} {% if f.patient.next_of_kin_phone %}<span class="font-mono text-xs">{{ f.patient.next_of_kin_phone }}</span>{% endif %}</div></div>
+      <div><div class="text-slate-500 text-xs">Discharged</div><div>{{ f.admission.discharged_at|date:"D d M, H:i" }} from {{ f.admission.bed.ward }}</div></div>
+      <div><div class="text-slate-500 text-xs">Call due</div><div class="{% if f.status == 'due' and f.due_date < today %}text-alert font-medium{% endif %}">{{ f.due_date|date:"D d M" }}</div></div>
+      <div><div class="text-slate-500 text-xs">Next clinic</div><div>{{ f.next_clinic|default:"—" }}</div></div>
+      <div><div class="text-slate-500 text-xs">Doctor</div><div>{{ f.doctor|default:"—" }}</div></div>
+    </div>
+
+    <div class="rounded-xl border border-slate-200 bg-white">
+      <h2 class="font-semibold px-4 py-3 border-b border-slate-100">Call log</h2>
+      <ul class="divide-y divide-slate-100 text-sm">
+        {% for a in attempts %}
+          <li class="px-4 py-2 flex justify-between gap-3">
+            <span><span class="font-medium">{{ a.get_outcome_display }}</span>{% if a.service_rating %} · rated service {{ a.service_rating }}/5{% endif %}{% if a.note %}<div class="text-slate-500">{{ a.note }}</div>{% endif %}</span>
+            <span class="text-xs text-slate-500 whitespace-nowrap">{{ a.time|date:"d M H:i" }} · {{ a.staff }}</span>
+          </li>
+        {% empty %}
+          <li class="px-4 py-4 text-slate-500">No calls yet.</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </section>
+
+  <form method="post" class="rounded-xl border border-slate-200 bg-white p-4 space-y-3 self-start">
+    {% csrf_token %}
+    <h2 class="font-semibold">Log a call</h2>
+    {% for field in form %}
+      <label class="block text-sm"><span class="text-slate-600">{{ field.label }}</span>{{ field }}
+        {% for e in field.errors %}<span class="text-xs text-alert">{{ e }}</span>{% endfor %}</label>
+    {% endfor %}
+    <p class="text-xs text-slate-500">"Worse", or {{ max_attempts }} unanswered calls, moves this to escalations for a clinician to verify.</p>
+    <button class="w-full rounded-lg bg-brand px-3 py-2 text-sm font-medium text-white hover:bg-brand-azure">Save call</button>
+  </form>
+</div>
+{% endblock %}
