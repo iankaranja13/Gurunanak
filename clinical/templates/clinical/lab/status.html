@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Where's my result?{% endblock %}
+{% block content %}
+<header class="mb-5">
+  <h1 class="text-2xl font-semibold">Where's my result?</h1>
+  <p class="text-sm text-slate-500">Latest step, which desk to ask, and whether it's running late. Results are shown to clinical staff only.</p>
+</header>
+
+<form class="flex flex-wrap items-center gap-3 mb-4"
+      hx-get="{% url 'clinical:lab_status' %}" hx-target="#lab-rows" hx-trigger="input changed delay:300ms from:input[name=q], change from:input[name=stale]"
+      hx-push-url="true">
+  <label class="relative flex-1 min-w-64">
+    <span class="sr-only">Search by name, phone or patient ID</span>
+    <i data-lucide="search" class="size-4 absolute left-3 top-2.5 text-slate-400" aria-hidden="true"></i>
+    <input name="q" value="{{ query }}" placeholder="Name, phone or GNH-…" autofocus
+           class="w-full rounded-lg border border-slate-300 bg-white pl-9 pr-3 py-2 text-sm">
+  </label>
+  <label class="flex items-center gap-2 text-sm">
+    <input type="checkbox" name="stale" value="1" {% if only_stale %}checked{% endif %} class="accent-brand"> Running late only
+  </label>
+  <span class="htmx-indicator text-xs text-slate-400">Searching…</span>
+</form>
+
+<div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+  <table class="w-full text-sm">
+    <thead class="bg-slate-50 text-left text-slate-500">
+      <tr>
+        <th class="px-3 py-2 font-medium">Patient</th>
+        <th class="px-3 py-2 font-medium">Test</th>
+        <th class="px-3 py-2 font-medium">Latest step</th>
+        <th class="px-3 py-2 font-medium">Ask at</th>
+        <th class="px-3 py-2 font-medium">Waiting</th>
+      </tr>
+    </thead>
+    <tbody id="lab-rows">{% include "clinical/lab/_rows.html" %}</tbody>
+  </table>
+</div>
+<p class="mt-3 text-xs text-slate-500">Assumption: "late" means past the test's expected turnaround, or ready for {{ stale_hours }}h with no review recorded. Turnaround times are questions for the hospital panel.</p>
+{% endblock %}
