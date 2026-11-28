@@ -13,7 +13,7 @@ Branch: `mike/ward-board-chart` (CONTRIBUTING.md lists `mike/ward-chart`; this b
 | 5 | Chart service: linked aggregation, provenance, open items, tests panel, search | `clinical/chart.py` | Done |
 | 6 | Views and routes (`chart_detail`, `chart_source` added) | `views_ward.py`, `views_chart.py`, `views.py`, `urls.py` | Done |
 | 7 | Templates: board, bed card, alert pair, score badge; chart search, detail, source | `clinical/templates/clinical/*` | Done |
-| 8 | Demo fixture until Delton's seed covers wards, labs and aliases | `clinical/management/commands/seed_ward_chart.py` | Done |
+| 8 | Demo fixture until Delton's seed covers wards, labs and aliases | `clinical/management/commands/seed_ward_chart.py` | Done (superseded by `seed_demo` after merge) |
 | 9 | Tests (50) | `clinical/tests/*` | Done; 61/61 pass with the existing suite |
 | 10 | Visual QA at 1440px and 900px, screenshots | `docs/mike/screenshots/` | Done |
 | 11 | Docs | `docs/mike/*.md` | Done |
@@ -23,16 +23,18 @@ Branch: `mike/ward-board-chart` (CONTRIBUTING.md lists `mike/ward-chart`; this b
 | To | Ask |
 |---|---|
 | Nelson | Add the `ward.*` keys (see TECHNICAL_DESIGN §6) to `core.settings_store.DEFAULTS`. Consider a patient-level medication model if the chart should list medicines. `base.html` sidebar: collapse below `md` for tablets on wards. |
-| Delton | Seed the same shapes `seed_ward_chart` creates: both Ahmeds on Ward B, 3 same-ward pairs, CBC/FBC/Full Haemogram aliases, a linked patient with CBC on one record and FBC on the other, a ready-not-reviewed result and a draft note. Then `seed_ward_chart` becomes a no-op (it skips when the Ahmeds exist). Or call it from `seed_demo`. |
+| Delton | Done: `seed_demo` (merged in PR #1) loads all three ward pairs, aliases, labs and shifts, so `seed_ward_chart` is now a no-op after `make reset`. |
 | Ian | None blocking. The ward board uses its own look-alike rules (TECHNICAL_DESIGN §5) and reads the same `name_variants.csv`. |
 | Nelson (lab status, problem 6) | `clinical.terms.term_for_order()` and `TermIndex` are ready to show standard test names on "Where's my result?". |
 
 ## Demo steps (2-minute script, sections 3 and 4)
 
-1. `python manage.py reset_demo && python manage.py seed_ward_chart`
-2. Log in as `doctor`, open Ward board → Ward B: the red banner shows Mohammed Ahmed (B-04, 47 y, Dr Ochieng) ≠ Mohamed Ahmed (B-07, 42 y, Dr Wekesa). Both cards are red.
+1. `make reset` (Windows: `.venv\Scripts\python manage.py reset_demo`)
+2. Log in as `doctor`, open Ward board → Ward B: the red banner pairs Mohammed Ahmed (B-03) and Mohamed Ahmed (B-04) with age, bed, doctor and ID. Both cards are red. Ward A (John Kamau ×2) and Ward C (Brian Otieno/Otiyeno) show their pairs too.
 3. Log in as `reception`: same banner, no diagnoses, no chart links.
-4. Doctor → Patient chart → "Mary Kamau": 2 linked records; the Tests panel shows "Full Blood Count ×3, as FBC, Full Haemogram, CBC"; the open item reads "Result ready, no review recorded, please verify".
+4. Review queue → Peter Otieno Ouma / Peter Otiyeno Ouma → Link. Then Patient chart → GNH-2026-0050: 2 linked records, and the Tests panel shows "Full Blood Count ×2, as FBC, CBC".
+
+Screenshots in `screenshots/` were taken with the `seed_ward_chart` fixture before Delton's seed merged, so bed numbers differ slightly from `make reset`.
 
 ## Merge checklist (PR template)
 

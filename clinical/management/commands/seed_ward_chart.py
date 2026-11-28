@@ -1,7 +1,8 @@
 """Demo fixture for the ward board and patient chart — owner: Mike.
 
-Stand-in until Delton's seed_demo covers wards, admissions, lab orders and aliases. Safe to run
-on top of it: if the Ahmeds already exist, nothing is created. Synthetic people only.
+Superseded by Delton's seed_demo (run by `make reset`), which now loads wards, both Ahmeds,
+aliases, labs and shifts. Kept for an empty database or a quick standalone check: if the Ahmeds
+already exist, nothing is created. Synthetic people only.
 
     python manage.py seed_ward_chart
 

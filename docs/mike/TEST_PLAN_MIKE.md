@@ -1,7 +1,9 @@
 # Test plan: ward board and patient chart
 
 Run: `python manage.py test clinical` (Windows: `.venv\Scripts\python manage.py test clinical`).
-Result at hand-off: **61 tests in the whole suite, all passing** (50 new in `clinical/tests/`).
+Result at hand-off: **61 tests in the whole suite, all passing** (50 new in `clinical/tests/`). After merging `main` (Delton's seed, review queue, visit notes): **86 tests, all passing**.
+
+Checked against Delton's 120-patient seed: exactly the 3 planted same-ward pairs alert, with 0 false positives. Linking Peter Otieno Ouma / Peter Otiyeno Ouma through `identity.review.decide()` makes the chart show "Full Blood Count ×2, as FBC, CBC".
 
 ## Automated tests
 
