@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+{% block title %}Review {{ a.gnh_id }} · {{ b.gnh_id }}{% endblock %}
+{% block content %}
+<a href="{% url 'identity:review_queue' %}" class="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-800 mb-3">
+  <i data-lucide="arrow-left" class="size-4" aria-hidden="true"></i>Back to queue
+</a>
+
+<div class="flex flex-wrap items-center gap-3 mb-1">
+  <h1 class="text-2xl font-semibold">Same person?</h1>
+  <span class="text-2xl font-semibold tabular-nums">{{ candidate.score }}<span class="text-base text-slate-400">/100</span></span>
+  {% include "identity/_band.html" with band=candidate.band label=candidate.get_band_display %}
+  {% if linked %}
+    <span class="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs text-emerald-800">
+      <i data-lucide="link" class="size-3" aria-hidden="true"></i>Records are linked
+    </span>
+  {% endif %}
+</div>
+<p class="text-slate-500 text-sm mb-6">Compare the two records. Linking keeps both records exactly as they are; it only shows them together on the chart.</p>
+
+<div class="grid gap-6 xl:grid-cols-[1fr_22rem]">
+  <div class="space-y-6">
+    {# Side by side #}
+    <section class="overflow-x-auto rounded-xl border border-slate-200 bg-white" aria-labelledby="compare-h">
+      <h2 id="compare-h" class="sr-only">Side-by-side records</h2>
+      <table class="w-full text-sm">
+        <thead class="bg-slate-50 text-left">
+          <tr>
+            <th class="px-3 py-2 text-slate-500 font-normal w-36">Field</th>
+            <th class="px-3 py-2">Record A <span class="font-mono text-xs font-normal text-slate-500">{{ a.gnh_id }}</span></th>
+            <th class="px-3 py-2">Record B <span class="font-mono text-xs font-normal text-slate-500">{{ b.gnh_id }}</span></th>
+            <th class="px-3 py-2 text-right text-slate-500 font-normal">Points</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in compare %}
+            <tr class="border-t border-slate-100 align-top">
+              <th scope="row" class="px-3 py-2 text-left font-normal text-slate-500">{{ row.label }}</th>
+              <td class="px-3 py-2 {% if row.same %}bg-emerald-50/60{% endif %}">{{ row.a|default:"<span class='text-slate-400'>not recorded</span>" }}</td>
+              <td class="px-3 py-2 {% if row.same %}bg-emerald-50/60{% endif %}">{{ row.b|default:"<span class='text-slate-400'>not recorded</span>" }}</td>
+              <td class="px-3 py-2 text-right whitespace-nowrap">
+                {% if row.points is not None %}
+                  <span class="font-semibold tabular-nums {% if row.points > 0 %}text-emerald-700{% elif row.points < 0 %}text-alert{% else %}text-slate-400{% endif %}">{% if row.points > 0 %}+{% endif %}{{ row.points }}</span>
+                  {% if row.note %}<div class="text-xs text-slate-500">{{ row.note }}</div>{% endif %}
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+        <tfoot>
+          <tr class="border-t border-slate-200 bg-slate-50">
+            <th scope="row" colspan="3" class="px-3 py-2 text-left">Total</th>
+            <td class="px-3 py-2 text-right font-semibold tabular-nums">{{ candidate.score }}/100</td>
+          </tr>
+        </tfoot>
+      </table>
+    </section>
+
+    {# Why we matched #}
+    <section class="rounded-xl border border-slate-200 bg-white p-4" aria-labelledby="why-h">
+      <h2 id="why-h" class="font-semibold mb-2 flex items-center gap-2"><i data-lucide="list-checks" class="size-4" aria-hidden="true"></i>Why we matched these</h2>
+      <ul class="space-y-1 text-sm">
+        {% for r in reason_rows %}
+          <li class="flex items-baseline gap-3">
+            <span class="w-12 text-right font-semibold tabular-nums {% if r.points > 0 %}text-emerald-700{% elif r.points < 0 %}text-alert{% else %}text-slate-400{% endif %}">{% if r.points > 0 %}+{% endif %}{{ r.points }}</span>
+            <span>{{ r.note|default:r.key }}</span>
+          </li>
+        {% empty %}
+          <li class="text-slate-500">No breakdown recorded for this pair.</li>
+        {% endfor %}
+      </ul>
+      <p class="mt-3 text-xs text-slate-500">A missing value counts as unknown (0 points), never as a mismatch. Estimated birth dates count for less.</p>
+    </section>
+
+    {# History and audit #}
+    <section class="rounded-xl border border-slate-200 bg-white p-4" aria-labelledby="hist-h">
+      <h2 id="hist-h" class="font-semibold mb-3 flex items-center gap-2"><i data-lucide="history" class="size-4" aria-hidden="true"></i>Decision history</h2>
+      <ol class="space-y-3 text-sm">
+        {% for d in history %}
+          <li class="flex flex-wrap items-start justify-between gap-3 {% if d.reversed_at %}opacity-60{% endif %}">
+            <div>
+              <span class="inline-block rounded-full border px-2 py-0.5 text-xs {% for k, cls in decision_style.items %}{% if k == d.decision %}{{ cls }}{% endif %}{% endfor %}">{{ d.get_decision_display }}</span>
+              <span class="ml-1">{{ d.reviewer }}</span>
+              <span class="text-xs text-slate-500">· {{ d.decided_at|date:"d M Y H:i" }}</span>
+              {% if d.reversed_at %}<span class="text-xs text-slate-500">· reversed {{ d.reversed_at|date:"d M H:i" }}</span>{% endif %}
+              {% if d.note %}<p class="mt-1 text-xs text-slate-600">“{{ d.note }}”</p>{% endif %}
+            </div>
+            {% if not d.reversed_at %}
+              <form method="post" action="{% url 'identity:review_reverse' d.pk %}" class="flex items-center gap-2">
+                {% csrf_token %}
+                <label class="sr-only" for="reason-{{ d.pk }}">Reason for undoing</label>
+                <input id="reason-{{ d.pk }}" name="reason" placeholder="Reason (optional)" class="rounded-lg border border-slate-300 px-2 py-1 text-xs w-40">
+                <button class="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-1 text-xs hover:bg-slate-50">
+                  <i data-lucide="undo-2" class="size-3" aria-hidden="true"></i>Undo
+                </button>
+              </form>
+            {% endif %}
+          </li>
+        {% empty %}
+          <li class="text-slate-500">No decision yet.</li>
+        {% endfor %}
+      </ol>
+
+      <details class="mt-4 text-xs">
+        <summary class="cursor-pointer text-slate-500">Audit entries for this pair ({{ audit|length }})</summary>
+        <table class="mt-2 w-full">
+          <tbody>
+            {% for e in audit %}
+              <tr class="border-t border-slate-100">
+                <td class="py-1 pr-2 whitespace-nowrap text-slate-500">{{ e.time|date:"d M H:i:s" }}</td>
+                <td class="py-1 pr-2">{{ e.who|default:"system" }}</td>
+                <td class="py-1 pr-2 font-mono">{{ e.action }}</td>
+                <td class="py-1 text-slate-500">{% if e.details.note %}“{{ e.details.note }}”{% endif %}{% if e.details.reason %}{{ e.details.reason }}{% endif %}</td>
+              </tr>
+            {% empty %}
+              <tr><td class="py-1 text-slate-400">None yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </details>
+    </section>
+  </div>
+
+  {# Decision panel #}
+  <aside class="rounded-xl border border-slate-200 bg-white p-4 h-fit xl:sticky xl:top-4">
+    <h2 class="font-semibold mb-1">Your decision</h2>
+    {% if current %}
+      <p class="text-sm text-slate-600 mb-3">Current: <strong>{{ current.get_decision_display }}</strong> by {{ current.reviewer }}. A new decision replaces it (the old one stays in the history).</p>
+    {% else %}
+      <p class="text-sm text-slate-600 mb-3">Not decided yet.</p>
+    {% endif %}
+    <form method="post" action="{% url 'identity:review_decide' candidate.pk %}" class="space-y-3">
+      {% csrf_token %}
+      <label class="block text-sm">
+        <span class="text-slate-600">Note (optional)</span>
+        <textarea name="note" rows="2" class="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1 text-sm" placeholder="e.g. Confirmed with patient: married name"></textarea>
+      </label>
+      <label class="flex items-center gap-2 text-sm text-slate-600">
+        <input type="checkbox" name="then" value="next" checked class="rounded"> Go to the next open pair after saving
+      </label>
+      <div class="grid gap-2">
+        <button name="decision" value="link" class="inline-flex items-center justify-center gap-2 rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white hover:opacity-90">
+          <i data-lucide="link" class="size-4" aria-hidden="true"></i>Link — same person
+        </button>
+        <button name="decision" value="separate" class="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium hover:bg-slate-50">
+          <i data-lucide="split" class="size-4" aria-hidden="true"></i>Keep separate — different people
+        </button>
+        <button name="decision" value="unsure" class="inline-flex items-center justify-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2 text-sm font-medium text-amber-900 hover:bg-amber-100">
+          <i data-lucide="circle-help" class="size-4" aria-hidden="true"></i>Not sure — leave open
+        </button>
+      </div>
+    </form>
+    <p class="mt-3 text-xs text-slate-500">Nothing is merged or deleted. Every decision is logged and can be undone.</p>
+    {% if next_open %}
+      <a href="{% url 'identity:review_detail' next_open.pk %}" class="mt-4 inline-flex items-center gap-1 text-sm text-brand-azure hover:underline">Skip to next open pair <i data-lucide="arrow-right" class="size-3" aria-hidden="true"></i></a>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

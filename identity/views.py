@@ -2,6 +2,6 @@
 
 from identity.views_accuracy import accuracy  # Rich
 from identity.views_register import register, register_check  # Ian
-from identity.views_review import review_queue  # Delton
+from identity.views_review import review_decide, review_detail, review_queue, review_reverse  # Delton
 
-__all__ = ["register", "register_check", "review_queue", "accuracy"]
+__all__ = ["register", "register_check", "review_queue", "review_detail", "review_decide", "review_reverse", "accuracy"]
