@@ -23,7 +23,7 @@ from pathlib import Path
 from django.contrib.auth import get_user_model
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
-from django.core.management import call_command
+from django.core.management import call_command, get_commands
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
@@ -403,6 +403,35 @@ class Person:
         )
 
 
+def describe_change(base: Person, dup: Person, kind: str) -> str:
+    """Plain words for the answer key, so a miss on the accuracy page can be explained."""
+    changed = [
+        (getattr(base, attr), getattr(dup, attr))
+        for attr in ("first_name", "middle_name", "last_name")
+        if getattr(base, attr) != getattr(dup, attr)
+    ]
+    pair = changed[0] if changed else ("", "")
+    if kind == "order_swap":
+        return f"names in a different order ({base.first_name} {base.middle_name} {base.last_name} / {dup.first_name} {dup.middle_name} {dup.last_name})"
+    if kind == "initial":
+        return f"middle name as an initial ({base.middle_name}/{dup.middle_name})"
+    if kind == "spelling":
+        return f"spelling variant {pair[0]}/{pair[1]}"
+    if kind == "married_name":
+        return f"married name {base.last_name}/{dup.last_name}" + (
+            ", new phone" if base.phone != dup.phone else ", same phone"
+        )
+    if kind == "no_id_estimated_dob":
+        return "no national ID and an estimated birth date on the second record"
+    if kind == "typo":
+        return f"typo in first name {pair[0]}/{pair[1]}"
+    if kind == "dropped_middle":
+        return f"middle name left out ({base.middle_name})"
+    if kind == "new_phone":
+        return "new phone number, same national ID"
+    return kind
+
+
 class Command(BaseCommand):
     help = "Load the synthetic demo dataset (deterministic). Use `manage.py reset_demo` to wipe and reload."
 
@@ -685,6 +714,7 @@ class Command(BaseCommand):
             taken.add((first, last))
             p = Person(first_name=first, middle_name=middle, last_name=last, sex=sex, date_of_birth=dob, tag=tag)
             p.phone = phone or self.new_phone()
+            self._phones.add(p.phone)  # keep random phones from ever reusing a demo number
             p.national_id = None if kid or not nid else self.new_national_id()
             if kid:
                 p.next_of_kin_name, p.next_of_kin_phone, p.next_of_kin_relationship = f"Janet {last}", p.phone, "Mother"
@@ -692,7 +722,7 @@ class Command(BaseCommand):
 
         # The demo cast. Different people who look alike are NOT planted duplicates.
         self.mary = special(
-            "Mary", "Wanjiru", "Kamau", Sex.FEMALE, date(1988, 3, 14), "registration_demo", phone="254722431908"
+            "Mary", "Wanjiru", "Kamau", Sex.FEMALE, date(1988, 3, 14), "registration_demo", phone="254712345678"
         )
         ahmed_1 = special("Mohammed", "", "Ahmed", Sex.MALE, date(1971, 6, 2), "ward_b_pair")
         ahmed_2 = special("Mohamed", "", "Ahmed", Sex.MALE, date(1994, 11, 19), "ward_b_pair")
@@ -819,14 +849,10 @@ class Command(BaseCommand):
             score_pair(fields[0], fields[1])
         except NotImplementedError:
             scorer = "provisional"
-        if scorer == "resolver":
-            try:  # Ian's own table builder (handles shared phones); present once ian/resolver is merged
-                from identity.resolver import generate_candidates
-            except ImportError:
-                generate_candidates = None
-            if generate_candidates is not None:
-                generate_candidates()
-                return scorer
+        if scorer == "resolver" and "build_match_candidates" in get_commands():
+            # Ian's table builder (handles shared phones); idempotent. Present once ian/resolver is merged.
+            call_command("build_match_candidates", stdout=io.StringIO())
+            return scorer
         variants = load_variants()
         rows = []
         for i in range(len(patients)):
@@ -1225,8 +1251,11 @@ class Command(BaseCommand):
     def write_planted_csv(self) -> None:
         buffer = io.StringIO()
         writer = csv.writer(buffer, lineterminator="\n")
-        writer.writerow(["gnh_id_a", "gnh_id_b", "kind"])
-        rows = sorted(tuple(sorted((b.patient.gnh_id, d.patient.gnh_id))) + (kind,) for b, d, kind in self.planted)
+        writer.writerow(["gnh_id_a", "gnh_id_b", "what_changed"])
+        rows = sorted(
+            tuple(sorted((b.patient.gnh_id, d.patient.gnh_id))) + (describe_change(b, d, kind),)
+            for b, d, kind in self.planted
+        )
         writer.writerows(rows)
         content = buffer.getvalue()
         if not PLANTED_CSV.exists() or PLANTED_CSV.read_text(encoding="utf-8") != content:
