@@ -58,6 +58,8 @@ ASSUMPTIONS: dict[str, Any] = {
     "shared_phone_max": 5,
     # Name similarity below this earns no name points.
     "name_min_similarity": 0.6,
+    # Name tokens less similar than this earn nothing (Jaro-Winkler gives ~0.5 even to unrelated names).
+    "token_partial_floor": 0.75,
     # Two name tokens at or above this similarity are "the same name".
     "token_match": 0.85,
     # Possible married-name change: share of name points (never full credit).
@@ -322,8 +324,9 @@ def _best(token: str, others: list[str]) -> tuple[float, str]:
 
 def _directional(a: _NameParts, b: _NameParts, k: int) -> list[tuple[float, str]]:
     """Best match for each of a's core tokens among all of b's tokens, keeping a's best k."""
+    floor = ASSUMPTIONS["token_partial_floor"]
     scored = sorted((_best(t, b.all) for t in a.core), key=lambda s: -s[0])
-    return scored[:k]
+    return [(sim if sim >= floor else 0.0, kind) for sim, kind in scored[:k]]
 
 
 def _compare_names(a: _NameParts, b: _NameParts) -> tuple[float, list[str]]:
@@ -365,7 +368,8 @@ def _compare_names(a: _NameParts, b: _NameParts) -> tuple[float, list[str]]:
         if any(len(t) == 1 and _best(t, other.all)[0] >= match for t in lone):
             notes.append("middle initial matches")
 
-    if "distinct" in kinds:
+    _, distinct = _load_variants()
+    if any(frozenset({x, y}) in distinct for x in a.all for y in b.all):
         notes.append("different names that look alike (e.g. Achieng / Akinyi)")
     if sim >= 0.999 and not notes:
         notes.insert(0, "same name")
