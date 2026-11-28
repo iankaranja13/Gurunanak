@@ -819,6 +819,14 @@ class Command(BaseCommand):
             score_pair(fields[0], fields[1])
         except NotImplementedError:
             scorer = "provisional"
+        if scorer == "resolver":
+            try:  # Ian's own table builder (handles shared phones); present once ian/resolver is merged
+                from identity.resolver import generate_candidates
+            except ImportError:
+                generate_candidates = None
+            if generate_candidates is not None:
+                generate_candidates()
+                return scorer
         variants = load_variants()
         rows = []
         for i in range(len(patients)):
@@ -935,15 +943,16 @@ class Command(BaseCommand):
                 admitted_at=self.ago((out_days + stay) * 24),
                 discharged_at=self.ago(out_days * 24 - 2),
             )
-            self.follow_ups.append(
-                FollowUp.objects.create(
-                    admission=admission,
-                    patient=person.patient,
-                    due_date=self.today - timedelta(days=out_days) + timedelta(days=7 if i % 2 else 3),
-                    next_clinic=self.clinics[clinic],
-                    doctor=doctor,
-                )
-            )
+            # Rich's outreach signal creates the follow-up on discharge; set the demo values on it.
+            # Without that signal (outreach not merged yet), create it here.
+            values = {
+                "patient": person.patient,
+                "due_date": self.today - timedelta(days=out_days) + timedelta(days=7 if i % 2 else 3),
+                "next_clinic": self.clinics[clinic],
+                "doctor": doctor,
+            }
+            follow_up, _ = FollowUp.objects.update_or_create(admission=admission, defaults=values)
+            self.follow_ups.append(follow_up)
 
         caller = self.users["nurse"]
         attempts = [
