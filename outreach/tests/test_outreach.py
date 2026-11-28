@@ -68,15 +68,26 @@ class DischargeCreatesFollowUpTest(OutreachFixture):
         self.assertEqual(f.due_date, timezone.localdate() + timedelta(days=7))
         self.assertTrue(AuditLog.objects.filter(action="outreach.follow_up_created").exists())
 
-    def test_admission_created_already_discharged(self):
-        self.admit(discharged_at=timezone.now())
+    def test_admission_inserted_already_discharged_is_left_to_its_creator(self):
+        """Seed data inserts past stays already discharged and adds its own follow-up: no double task."""
+        adm = self.admit(discharged_at=timezone.now())
+        self.assertFalse(FollowUp.objects.exists())
+        FollowUp.objects.create(admission=adm, patient=self.patient, due_date=timezone.localdate())
+        adm.save()
         self.assertEqual(FollowUp.objects.count(), 1)
+
+    def test_historical_discharge_without_follow_up_shows_in_backstop(self):
+        self.admit(discharged_at=timezone.now())
+        self.client.force_login(self.nurse)
+        self.assertContains(self.client.get(reverse("outreach:follow_ups")), "Discharged without a follow-up task")
 
 
 class FollowUpCallTest(OutreachFixture):
     def setUp(self):
         super().setUp()
-        self.admit(diagnosis="Pneumonia", discharged_at=timezone.now())
+        adm = self.admit(diagnosis="Pneumonia")
+        adm.discharged_at = timezone.now()
+        adm.save()
         self.f = FollowUp.objects.get()
         self.url = reverse("outreach:follow_up_detail", args=[self.f.pk])
 

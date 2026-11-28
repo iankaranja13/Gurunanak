@@ -1,66 +1,87 @@
+"""Accuracy page (Rich). Guards the bug where the page read the answer key with the wrong column names,
+so all 25 real duplicates showed as false alarms. These tests use the seed's real file format and resolver."""
+
 import tempfile
+from datetime import date
 from pathlib import Path
 from unittest import mock
 
+from django.contrib.auth import get_user_model
+from django.core.management import call_command
 from django.test import TestCase
+from django.urls import reverse
 
-from identity.models import Band
-from identity.resolver import MatchResult
+from core.roles import Role
 from identity.services import create_patient
-from identity.views_accuracy import evaluate
 
-
-def fake_score(a, b):
-    """Same last name = likely; same first name only = review; else different."""
-    if a.last_name == b.last_name:
-        return MatchResult(90, Band.LIKELY)
-    if a.first_name == b.first_name:
-        return MatchResult(70, Band.REVIEW)
-    return MatchResult(10, Band.DIFFERENT)
+# Exactly what core/management/commands/seed_demo.py writes (writer.writerow(["gnh_id_a", "gnh_id_b", "kind"])).
+SEED_HEADER = "gnh_id_a,gnh_id_b,kind"
 
 
 class AccuracyPageTest(TestCase):
     def setUp(self):
-        self.p = [
-            create_patient(first_name="Mary", last_name="Kamau"),  # 0001
-            create_patient(first_name="Mary", last_name="Kamau"),  # 0002  true dup of 0001 -> TP
-            create_patient(first_name="John", last_name="Otieno"),  # 0003
-            create_patient(first_name="Jon", last_name="Otieno"),  # 0004  different person -> FP
-            create_patient(first_name="Akinyi", last_name="Odhiambo"),  # 0005
-            create_patient(first_name="Akinyi", last_name="Ouma"),  # 0006  true dup, review band
-            create_patient(first_name="Wanjiru", last_name="Njoroge"),  # 0007
-            create_patient(first_name="Shiru", last_name="Mwangi"),  # 0008  true dup, missed -> FN
-        ]
-        self.tmp = Path(tempfile.mkdtemp()) / "planted.csv"
-        ids = [x.gnh_id for x in self.p]
-        self.tmp.write_text(f"# planted\ngnh_a,gnh_b\n{ids[0]},{ids[1]}\n{ids[4]},{ids[5]}\n{ids[6]},{ids[7]}\n")
+        self.client.force_login(get_user_model().objects.create_user("r", password="x", role=Role.RECEPTIONIST))
+        mary = create_patient(
+            first_name="Mary",
+            middle_name="Wanjiru",
+            last_name="Kamau",
+            sex="F",
+            date_of_birth=date(1990, 5, 12),
+            phone="254712345678",
+        )
+        dup = create_patient(
+            first_name="Mary",
+            middle_name="W.",
+            last_name="Kamau",
+            sex="F",
+            date_of_birth=date(1990, 5, 12),
+            phone="254712345678",
+        )
+        create_patient(
+            first_name="John", last_name="Otieno", sex="M", date_of_birth=date(1975, 3, 2), phone="254722000111"
+        )
+        self.answer = Path(tempfile.mkdtemp()) / "planted_duplicates.csv"
+        self.answer.write_text(f"{SEED_HEADER}\n{mary.gnh_id},{dup.gnh_id},initials\n")
 
-    def test_no_answer_key(self):
-        self.assertEqual(evaluate(Path("/nonexistent.csv")).status, "no_truth")
+    def get(self):
+        with mock.patch("identity.views_accuracy.ANSWER_FILE", self.answer):
+            return self.client.get(reverse("identity:accuracy"))
 
-    def test_resolver_not_ready(self):
-        with mock.patch("identity.views_accuracy.score_pair", side_effect=NotImplementedError):
-            self.assertEqual(evaluate(self.tmp).status, "resolver_not_ready")
+    def test_seed_column_names_are_read(self):
+        resp = self.get()
+        r = resp.context["r"]
+        self.assertTrue(r["available"])
+        self.assertEqual(r["planted_pairs"], 1)  # the bug read this as 0
+        self.assertEqual(r["strict"]["all"]["true_positives"], 1)
+        self.assertEqual(r["strict"]["false_positives"], [])
+        self.assertContains(resp, "1 of 1 planted duplicates")
 
-    def test_counts(self):
-        with mock.patch("identity.views_accuracy.score_pair", side_effect=fake_score):
-            ev = evaluate(self.tmp)
-        self.assertEqual(ev.status, "ok")
-        self.assertEqual((ev.likely.true_positives, ev.likely.false_positives, ev.likely.false_negatives), (1, 1, 2))
-        self.assertEqual(ev.flagged.true_positives, 2)
-        self.assertEqual(len(ev.missed), 1)
-        self.assertEqual(len(ev.in_review), 1)
-        self.assertEqual(ev.pairs_scored, 28)
+    def test_missing_answer_key_is_explained(self):
+        self.answer.unlink()
+        self.assertContains(self.get(), "No ground truth yet")
 
-    def test_page_renders(self):
-        from django.contrib.auth import get_user_model
+    def test_false_alarm_is_listed_with_names_and_reasons(self):
+        ids = sorted(self.answer.read_text().splitlines()[1].split(",")[:2])
+        self.answer.write_text(f"{SEED_HEADER}\n")  # file present, no planted pairs: Mary's pair is a false alarm
+        resp = self.get()
+        fp = resp.context["r"]["strict"]["false_positives"]
+        self.assertEqual([(p["a"], p["b"]) for p in fp], [tuple(ids)])
+        self.assertEqual(fp[0]["a_name"], "Mary Wanjiru Kamau")
+        self.assertContains(resp, "same phone")
 
-        self.client.force_login(get_user_model().objects.create_user("r", password="x", role="receptionist"))
-        with (
-            mock.patch("identity.views_accuracy.PLANTED_FILE", self.tmp),
-            mock.patch("identity.views_accuracy.score_pair", side_effect=fake_score),
-        ):
-            # evaluate() binds the default path at definition time, so patch the view's call instead
-            with mock.patch("identity.views_accuracy.evaluate", lambda: evaluate(self.tmp)):
-                resp = self.client.get("/identity/accuracy/")
-        self.assertContains(resp, "50%")  # precision 1/2
+
+class AccuracyPageOnSeedTest(TestCase):
+    """End to end on the real seed: the page must agree with `manage.py resolver_accuracy`."""
+
+    def test_page_matches_evaluate_on_seed(self):
+        from identity.accuracy import evaluate
+
+        call_command("seed_demo", verbosity=0)
+        self.client.force_login(get_user_model().objects.get(username="reception"))
+        r = self.client.get(reverse("identity:accuracy")).context["r"]
+        expected = evaluate()
+        self.assertEqual(r["planted_pairs"], expected["planted_pairs"])
+        self.assertGreater(r["planted_pairs"], 0)
+        for view in ("strict", "lenient"):
+            self.assertEqual(r[view]["all"], expected[view]["all"])
+        self.assertGreater(r["strict"]["all"]["recall"], 0.8)

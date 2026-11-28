@@ -1,97 +1,49 @@
-"""Accuracy page — owner: Rich. Precision and recall of the resolver on planted duplicates.
+"""Accuracy page — owner: Rich. Shows identity.accuracy.evaluate() (Ian), which is the single source of truth.
 
-Known answers come from identity/data/planted_duplicates.csv (written by Delton's seed):
-    gnh_a,gnh_b
-    GNH-2026-0007,GNH-2026-0093
-Predictions: every pair of patients is scored with identity.resolver.score_pair().
+The same function feeds `manage.py resolver_accuracy`, the README and the review queue's comparison rules,
+so the numbers here always match theirs. This module only adds patient names for display.
 """
-
-import csv
-from dataclasses import dataclass, field
-from itertools import combinations
-from pathlib import Path
 
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import render
 
 from core.permissions import role_required
 from core.roles import Role
-from identity.accuracy import AccuracyReport, precision_recall
-from identity.models import Band, Patient
-from identity.resolver import MatchResult, PersonFields, score_pair
+from identity.accuracy import GROUND_TRUTH_FILE, evaluate, ground_truth_pairs
+from identity.models import Patient
 
-PLANTED_FILE = Path(__file__).resolve().parent / "data" / "planted_duplicates.csv"
-Pair = frozenset[str]
+ANSWER_FILE = GROUND_TRUTH_FILE  # module-level so tests can point it at a temporary file
 
 
-@dataclass(frozen=True)
-class PairRow:
-    a: Patient
-    b: Patient
-    result: MatchResult | None  # None = never scored above "different"
+def _with_names(rows: list[dict], names: dict[str, str]) -> list[dict]:
+    return [r | {"a_name": names.get(r["a"], ""), "b_name": names.get(r["b"], "")} for r in rows]
 
 
-@dataclass
-class Evaluation:
-    status: str  # "ok" | "no_truth" | "resolver_not_ready"
-    patients: int = 0
-    pairs_scored: int = 0
-    true_pairs: int = 0
-    likely: AccuracyReport | None = None  # LIKELY band only (what the contract calls "predicted")
-    flagged: AccuracyReport | None = None  # LIKELY + REVIEW: shown to a human either way
-    false_alarms: list[PairRow] = field(default_factory=list)
-    missed: list[PairRow] = field(default_factory=list)
-    in_review: list[PairRow] = field(default_factory=list)  # true pairs that land in "needs review"
-
-
-def load_true_pairs(path: Path = PLANTED_FILE) -> set[Pair] | None:
-    if not path.exists():
-        return None
-    with path.open(newline="") as fh:
-        rows = csv.DictReader(line for line in fh if not line.startswith("#"))
-        return {frozenset((r["gnh_a"].strip(), r["gnh_b"].strip())) for r in rows if r.get("gnh_a") and r.get("gnh_b")}
-
-
-def evaluate(path: Path = PLANTED_FILE) -> Evaluation:
-    truth = load_true_pairs(path)
-    if truth is None:
-        return Evaluation(status="no_truth")
-    patients = {p.gnh_id: p for p in Patient.objects.all()}
-    fields = {gid: PersonFields.from_patient(p) for gid, p in patients.items()}
-    results: dict[Pair, MatchResult] = {}
-    try:
-        for a, b in combinations(sorted(fields), 2):
-            result = score_pair(fields[a], fields[b])
-            if result.band != Band.DIFFERENT:
-                results[frozenset((a, b))] = result
-    except NotImplementedError:
-        return Evaluation(status="resolver_not_ready", patients=len(patients), true_pairs=len(truth))
-
-    likely = {pair for pair, r in results.items() if r.band == Band.LIKELY}
-    flagged = set(results)
-
-    def rows(pairs: set[Pair]) -> list[PairRow]:
-        out = []
-        for pair in pairs:
-            a, b = sorted(pair)
-            if a in patients and b in patients:
-                out.append(PairRow(patients[a], patients[b], results.get(pair)))
-        return sorted(out, key=lambda r: -(r.result.score if r.result else 0))
-
-    n = len(patients)
-    return Evaluation(
-        status="ok",
-        patients=n,
-        pairs_scored=n * (n - 1) // 2,
-        true_pairs=len(truth),
-        likely=precision_recall(likely, truth),
-        flagged=precision_recall(flagged, truth),
-        false_alarms=rows(likely - truth),
-        missed=rows(truth - flagged),
-        in_review=rows((flagged - likely) & truth),
-    )
+def build_report() -> dict:
+    truth = ground_truth_pairs(ANSWER_FILE)
+    if truth is None:  # evaluate(None) would fall back to its own default file, so answer here
+        return {
+            "available": False,
+            "message": f"No ground truth yet: {ANSWER_FILE.name} is written by the seed (Delton).",
+        }
+    report = evaluate(truth)
+    if not report.get("available"):
+        return report
+    ids = {
+        gid
+        for view in ("strict", "lenient")
+        for kind in ("false_positives", "false_negatives")
+        for row in report[view][kind]
+        for gid in (row["a"], row["b"])
+    }
+    names = {p.gnh_id: p.full_name for p in Patient.objects.filter(gnh_id__in=ids)}
+    for view in ("strict", "lenient"):
+        for kind in ("false_positives", "false_negatives"):
+            report[view][kind] = _with_names(report[view][kind], names)
+    report["patients"] = Patient.objects.count()
+    return report
 
 
 @role_required(Role.RECEPTIONIST, Role.NURSE, Role.DOCTOR, Role.LAB, Role.PHARMACIST, Role.SUPERVISOR, Role.ADMIN)
 def accuracy(request: HttpRequest) -> HttpResponse:
-    return render(request, "identity/accuracy.html", {"ev": evaluate()})
+    return render(request, "identity/accuracy.html", {"r": build_report()})
