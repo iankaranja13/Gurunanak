@@ -1,25 +1,119 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}Sign in{% endblock %}
 {% block public %}
-<div class="min-h-[calc(100vh-2rem)] grid place-items-center bg-gradient-to-br from-brand to-brand-azure p-4">
-  <form method="post" class="w-full max-w-sm rounded-2xl bg-white/90 backdrop-blur shadow-xl p-8 space-y-4">
-    {% csrf_token %}
-    <div>
-      <h1 class="text-xl font-semibold">Kamilisha</h1>
-      <p class="text-sm text-slate-500">Guru Nanak Hospital · staff sign-in</p>
-    </div>
-    {% if form.errors %}
-      <p class="text-sm text-red-700" role="alert">Username or password is incorrect.</p>
-    {% endif %}
-    <label class="block text-sm">Username
-      <input name="username" autofocus required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2">
-    </label>
-    <label class="block text-sm">Password
-      <input name="password" type="password" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2">
-    </label>
-    <input type="hidden" name="next" value="{{ next }}">
-    <button class="w-full rounded-lg bg-brand text-white py-2 font-medium hover:bg-brand-azure">Sign in</button>
-    <p class="text-xs text-slate-500">Demo accounts: reception, nurse, doctor, lab, pharmacist, supervisor, admin.</p>
-  </form>
+<div class="relative min-h-[calc(100vh-2rem)] grid place-items-center p-4 sm:p-6 overflow-hidden bg-slate-950">
+  {# Full-bleed hospital photo, dimmed/depressed so the sign-in card stands out clearly. #}
+  <img
+    src="{% static 'img/gnh-hospital.webp' %}"
+    alt=""
+    aria-hidden="true"
+    class="pointer-events-none select-none absolute inset-0 size-full object-cover object-center scale-[1.02] brightness-[0.42] contrast-[1.05] saturate-[0.85]"
+  >
+  <div
+    aria-hidden="true"
+    class="pointer-events-none absolute inset-0 bg-gradient-to-br from-slate-950/75 via-brand/35 to-slate-950/80 backdrop-blur-[2px]"
+  ></div>
+
+  <div class="relative z-10 w-full max-w-md">
+    <form
+      method="post"
+      x-data="{ showPassword: false, username: '{{ form.username.value|default:''|escapejs }}' }"
+      class="rounded-2xl bg-white/95 backdrop-blur-md shadow-2xl ring-1 ring-white/25 overflow-hidden"
+    >
+      {% csrf_token %}
+      <div class="h-1.5 bg-gradient-to-r from-brand via-brand-azure to-brand-gold"></div>
+
+      <div class="p-7 sm:p-8 space-y-5">
+        <div class="flex flex-col items-center text-center">
+          <div class="size-16 rounded-2xl bg-slate-50 ring-1 ring-slate-200/80 shadow-sm p-2 grid place-items-center mb-3">
+            <img src="{% static 'img/logo.svg' %}" alt="Guru Nanak Hospital logo" class="size-12">
+          </div>
+          <h1 class="text-2xl font-bold tracking-tight text-slate-900">Kamilisha</h1>
+          <p class="text-sm text-slate-500 mt-0.5">Guru Nanak Ramgarhia Sikh Hospital</p>
+          <span class="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-brand/8 px-3 py-1 text-xs font-medium text-brand ring-1 ring-brand/15">
+            <i data-lucide="shield-check" class="size-3.5" aria-hidden="true"></i>
+            Staff Sign-in · Local Network
+          </span>
+        </div>
+
+        {% if form.errors %}
+          <div class="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700" role="alert">
+            <i data-lucide="alert-circle" class="size-4 shrink-0 mt-0.5" aria-hidden="true"></i>
+            <span>Username or password is incorrect. Please try again.</span>
+          </div>
+        {% endif %}
+
+        <div class="space-y-4">
+          <label class="block">
+            <span class="block text-sm font-medium text-slate-700 mb-1.5">Username</span>
+            <div class="relative">
+              <i data-lucide="user" class="pointer-events-none size-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" aria-hidden="true"></i>
+              <input
+                name="username"
+                x-model="username"
+                autocomplete="username"
+                placeholder="Enter your staff username"
+                autofocus
+                required
+                class="w-full rounded-xl border border-slate-300 bg-white pl-10 pr-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 shadow-xs transition focus:border-brand focus:ring-2 focus:ring-brand/20 focus:outline-none"
+              >
+            </div>
+          </label>
+
+          <label class="block">
+            <span class="block text-sm font-medium text-slate-700 mb-1.5">Password</span>
+            <div class="relative">
+              <i data-lucide="lock" class="pointer-events-none size-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" aria-hidden="true"></i>
+              <input
+                name="password"
+                :type="showPassword ? 'text' : 'password'"
+                autocomplete="current-password"
+                placeholder="Enter your password"
+                required
+                class="w-full rounded-xl border border-slate-300 bg-white pl-10 pr-10 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 shadow-xs transition focus:border-brand focus:ring-2 focus:ring-brand/20 focus:outline-none"
+              >
+              <button
+                type="button"
+                @click="showPassword = !showPassword"
+                :aria-label="showPassword ? 'Hide password' : 'Show password'"
+                class="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-600 focus:outline-none focus:ring-2 focus:ring-brand/20"
+              >
+                <span x-show="!showPassword"><i data-lucide="eye" class="size-4" aria-hidden="true"></i></span>
+                <span x-show="showPassword" x-cloak><i data-lucide="eye-off" class="size-4" aria-hidden="true"></i></span>
+              </button>
+            </div>
+          </label>
+        </div>
+
+        <input type="hidden" name="next" value="{{ next }}">
+
+        <button
+          type="submit"
+          class="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-brand/25 transition hover:bg-brand-azure active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-brand focus:ring-offset-2 cursor-pointer"
+        >
+          <i data-lucide="log-in" class="size-4" aria-hidden="true"></i>
+          Sign in
+        </button>
+
+        <div class="pt-4 border-t border-slate-100">
+          <p class="text-[11px] font-medium uppercase tracking-wider text-slate-400 mb-2">Demo accounts (click to fill)</p>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" @click="username = 'reception'" class="rounded-lg bg-slate-100 hover:bg-brand/10 hover:text-brand px-2.5 py-1 text-xs font-medium text-slate-600 transition cursor-pointer">reception</button>
+            <button type="button" @click="username = 'nurse'" class="rounded-lg bg-slate-100 hover:bg-brand/10 hover:text-brand px-2.5 py-1 text-xs font-medium text-slate-600 transition cursor-pointer">nurse</button>
+            <button type="button" @click="username = 'doctor'" class="rounded-lg bg-slate-100 hover:bg-brand/10 hover:text-brand px-2.5 py-1 text-xs font-medium text-slate-600 transition cursor-pointer">doctor</button>
+            <button type="button" @click="username = 'lab'" class="rounded-lg bg-slate-100 hover:bg-brand/10 hover:text-brand px-2.5 py-1 text-xs font-medium text-slate-600 transition cursor-pointer">lab</button>
+            <button type="button" @click="username = 'pharmacist'" class="rounded-lg bg-slate-100 hover:bg-brand/10 hover:text-brand px-2.5 py-1 text-xs font-medium text-slate-600 transition cursor-pointer">pharmacist</button>
+            <button type="button" @click="username = 'supervisor'" class="rounded-lg bg-slate-100 hover:bg-brand/10 hover:text-brand px-2.5 py-1 text-xs font-medium text-slate-600 transition cursor-pointer">supervisor</button>
+            <button type="button" @click="username = 'admin'" class="rounded-lg bg-slate-100 hover:bg-brand/10 hover:text-brand px-2.5 py-1 text-xs font-medium text-slate-600 transition cursor-pointer">admin</button>
+          </div>
+        </div>
+      </div>
+    </form>
+
+    <p class="mt-4 text-center text-xs text-white/70">
+      Right patient, right record, on every screen.
+    </p>
+  </div>
 </div>
 {% endblock %}

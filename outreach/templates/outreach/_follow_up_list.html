@@ -1,0 +1,301 @@
+{# HTMX fragment for outreach:follow_ups — strictly non-clinical for Reception; diagnoses gated by can_see_clinical. #}
+<div class="space-y-6">
+  <input type="hidden" name="tab" value="{{ tab }}">
+
+  {# Summary KPI cards #}
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="rounded-2xl bg-white border {% if summary.escalated %}border-amber-300 bg-amber-50/40{% else %}border-slate-200{% endif %} shadow-sm p-4">
+      <div class="flex items-center justify-between text-xs font-medium text-slate-500">
+        <span>Escalated</span>
+        <i data-lucide="circle-alert" class="size-4 {% if summary.escalated %}text-amber-600{% else %}text-slate-400{% endif %}" aria-hidden="true"></i>
+      </div>
+      <div class="mt-2 text-2xl font-bold {% if summary.escalated %}text-amber-800{% else %}text-slate-900{% endif %}">{{ summary.escalated }}</div>
+      <div class="text-[11px] text-amber-700 mt-0.5">{% if summary.escalated %}Needs attention, please verify{% else %}None open{% endif %}</div>
+    </div>
+
+    <div class="rounded-2xl bg-white border border-slate-200 shadow-sm p-4">
+      <div class="flex items-center justify-between text-xs font-medium text-slate-500">
+        <span>Due for call</span>
+        <i data-lucide="phone-call" class="size-4 text-brand" aria-hidden="true"></i>
+      </div>
+      <div class="mt-2 text-2xl font-bold text-slate-900">{{ summary.due }}</div>
+      <div class="text-[11px] {% if summary.overdue %}text-red-600 font-medium{% else %}text-slate-500{% endif %} mt-0.5">
+        {% if summary.overdue %}{{ summary.overdue }} past due date{% else %}All on schedule{% endif %}
+      </div>
+    </div>
+
+    <div class="rounded-2xl bg-white border border-slate-200 shadow-sm p-4">
+      <div class="flex items-center justify-between text-xs font-medium text-slate-500">
+        <span>Completed</span>
+        <i data-lucide="check-circle-2" class="size-4 text-emerald-600" aria-hidden="true"></i>
+      </div>
+      <div class="mt-2 text-2xl font-bold text-emerald-700">{{ summary.done }}</div>
+      <div class="text-[11px] text-slate-500 mt-0.5">of {{ summary.total }} total follow-ups</div>
+    </div>
+
+    <div class="rounded-2xl bg-white border border-slate-200 shadow-sm p-4">
+      <div class="flex items-center justify-between text-xs font-medium text-slate-500">
+        <span>Service rating</span>
+        <i data-lucide="star" class="size-4 text-brand-gold" aria-hidden="true"></i>
+      </div>
+      <div class="mt-2 text-2xl font-bold text-slate-900">
+        {% if summary.avg_rating is not None %}{{ summary.avg_rating }}<span class="text-sm font-normal text-slate-400"> / 5</span>{% else %}—{% endif %}
+      </div>
+      <div class="text-[11px] text-slate-500 mt-0.5">{{ summary.rated_count }} rated call{{ summary.rated_count|pluralize }}</div>
+    </div>
+  </div>
+
+  {# Filter tabs #}
+  <div class="flex flex-wrap items-center gap-2 text-xs">
+    <button
+      type="button"
+      hx-get="{% url 'outreach:follow_ups' %}?tab=all&q={{ query|urlencode }}"
+      hx-target="#follow-up-list"
+      class="rounded-xl px-3.5 py-2 font-medium transition cursor-pointer {% if tab == 'all' %}bg-brand text-white shadow-xs{% else %}bg-white border border-slate-200 text-slate-600 hover:bg-slate-50{% endif %}"
+    >
+      All ({{ summary.total }})
+    </button>
+    <button
+      type="button"
+      hx-get="{% url 'outreach:follow_ups' %}?tab=escalated&q={{ query|urlencode }}"
+      hx-target="#follow-up-list"
+      class="rounded-xl px-3.5 py-2 font-medium transition cursor-pointer {% if tab == 'escalated' %}bg-amber-600 text-white shadow-xs{% else %}bg-white border border-slate-200 text-slate-600 hover:bg-slate-50{% endif %}"
+    >
+      Escalated ({{ summary.escalated }})
+    </button>
+    <button
+      type="button"
+      hx-get="{% url 'outreach:follow_ups' %}?tab=due&q={{ query|urlencode }}"
+      hx-target="#follow-up-list"
+      class="rounded-xl px-3.5 py-2 font-medium transition cursor-pointer {% if tab == 'due' %}bg-brand text-white shadow-xs{% else %}bg-white border border-slate-200 text-slate-600 hover:bg-slate-50{% endif %}"
+    >
+      Due ({{ summary.due }})
+    </button>
+    <button
+      type="button"
+      hx-get="{% url 'outreach:follow_ups' %}?tab=done&q={{ query|urlencode }}"
+      hx-target="#follow-up-list"
+      class="rounded-xl px-3.5 py-2 font-medium transition cursor-pointer {% if tab == 'done' %}bg-emerald-600 text-white shadow-xs{% else %}bg-white border border-slate-200 text-slate-600 hover:bg-slate-50{% endif %}"
+    >
+      Done ({{ summary.done }})
+    </button>
+  </div>
+
+  {# Follow-up cards #}
+  {% if not items %}
+    <div class="rounded-2xl bg-white border border-slate-200 p-10 text-center text-sm text-slate-500">
+      No discharge follow-ups match this filter.
+    </div>
+  {% else %}
+    <div class="space-y-4">
+      {% for item in items %}
+        {% with fu=item.follow_up %}
+        <div
+          x-data="{ open: false, outcome: 'improved', rating: '' }"
+          class="rounded-2xl bg-white border shadow-sm overflow-hidden {% if fu.status == 'escalated' %}border-amber-300 ring-1 ring-amber-200/70{% elif item.is_overdue %}border-red-200{% else %}border-slate-200{% endif %}"
+        >
+          <div class="p-5">
+            <div class="flex flex-wrap items-start justify-between gap-4">
+              <div class="space-y-1.5 min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  <h3 class="text-base font-semibold text-slate-900">{{ fu.patient.full_name }}</h3>
+                  <span class="font-mono text-xs font-medium text-brand bg-brand/10 px-2 py-0.5 rounded">{{ fu.patient.gnh_id }}</span>
+
+                  {% if fu.status == 'escalated' %}
+                    {% include "partials/please_verify.html" with text=item.escalation_reason %}
+                  {% elif fu.status == 'done' %}
+                    <span class="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-xs font-medium text-emerald-800">
+                      <i data-lucide="check" class="size-3" aria-hidden="true"></i>Done
+                    </span>
+                  {% elif item.is_overdue %}
+                    <span class="inline-flex items-center gap-1 rounded-full bg-red-50 border border-red-200 px-2.5 py-0.5 text-xs font-medium text-red-700">
+                      <i data-lucide="clock" class="size-3" aria-hidden="true"></i>Overdue
+                    </span>
+                  {% else %}
+                    <span class="inline-flex items-center gap-1 rounded-full bg-slate-100 border border-slate-200 px-2.5 py-0.5 text-xs font-medium text-slate-700">
+                      Due
+                    </span>
+                  {% endif %}
+                </div>
+
+                <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
+                  <span class="inline-flex items-center gap-1 font-mono">
+                    <i data-lucide="phone" class="size-3.5 text-slate-400" aria-hidden="true"></i>
+                    {{ fu.patient.phone|default:"No phone" }}
+                  </span>
+                  {% if fu.patient.next_of_kin_phone %}
+                    <span class="inline-flex items-center gap-1 text-slate-500">
+                      <i data-lucide="users" class="size-3.5 text-slate-400" aria-hidden="true"></i>
+                      NOK: {{ fu.patient.next_of_kin_name|default:"Contact" }} (<span class="font-mono">{{ fu.patient.next_of_kin_phone }}</span>)
+                    </span>
+                  {% endif %}
+                  <span class="inline-flex items-center gap-1">
+                    <i data-lucide="calendar" class="size-3.5 text-slate-400" aria-hidden="true"></i>
+                    Due {{ fu.due_date|date:"d M Y" }}
+                  </span>
+                  <span class="inline-flex items-center gap-1">
+                    <i data-lucide="bed-double" class="size-3.5 text-slate-400" aria-hidden="true"></i>
+                    Discharged from {{ fu.admission.bed.ward.name }}
+                    {% if fu.admission.discharged_at %}({{ fu.admission.discharged_at|date:"d M" }}){% endif %}
+                  </span>
+                  {% if fu.next_clinic %}
+                    <span class="inline-flex items-center gap-1">
+                      <i data-lucide="stethoscope" class="size-3.5 text-slate-400" aria-hidden="true"></i>
+                      Next clinic: <strong class="font-medium text-slate-700">{{ fu.next_clinic.name }}</strong>
+                    </span>
+                  {% endif %}
+                </div>
+
+                {% if can_see_clinical and fu.admission.diagnosis %}
+                  <p class="text-xs text-slate-500 pt-0.5">
+                    <span class="font-medium text-slate-600">Discharge diagnosis:</span> {{ fu.admission.diagnosis }}
+                  </p>
+                {% endif %}
+              </div>
+
+              {# Action buttons #}
+              <div class="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  @click="open = !open"
+                  class="inline-flex items-center gap-1.5 rounded-xl bg-brand hover:bg-brand-azure px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition cursor-pointer"
+                >
+                  <i data-lucide="phone-plus" class="size-3.5" aria-hidden="true"></i>
+                  <span x-text="open ? 'Cancel' : 'Log call'">Log call</span>
+                </button>
+
+                {% if fu.status == 'escalated' %}
+                  <form
+                    method="post"
+                    action="{% url 'outreach:follow_up_resolve' fu.pk %}"
+                    hx-post="{% url 'outreach:follow_up_resolve' fu.pk %}"
+                    hx-target="#follow-up-list"
+                    hx-include="[name='tab'], [name='q']"
+                  >
+                    {% csrf_token %}
+                    <button
+                      type="submit"
+                      class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition cursor-pointer"
+                    >
+                      <i data-lucide="check-circle" class="size-3.5" aria-hidden="true"></i>
+                      Mark verified &amp; done
+                    </button>
+                  </form>
+                {% endif %}
+              </div>
+            </div>
+
+            {# Inline call logging form #}
+            <form
+              x-show="open"
+              x-cloak
+              method="post"
+              action="{% url 'outreach:follow_up_attempt' fu.pk %}"
+              hx-post="{% url 'outreach:follow_up_attempt' fu.pk %}"
+              hx-target="#follow-up-list"
+              hx-include="[name='tab'], [name='q']"
+              class="mt-4 pt-4 border-t border-slate-100 rounded-xl bg-slate-50 p-4 space-y-3"
+            >
+              {% csrf_token %}
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label class="block text-xs font-medium text-slate-700 mb-1">Call outcome</label>
+                  <select
+                    name="outcome"
+                    x-model="outcome"
+                    class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-brand focus:ring-2 focus:ring-brand/20 focus:outline-none"
+                  >
+                    {% for value, label in outcomes %}
+                      <option value="{{ value }}">{{ label }}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+
+                <div x-show="outcome !== 'no_answer'">
+                  <label class="block text-xs font-medium text-slate-700 mb-1">Service rating (1–5, optional)</label>
+                  <select
+                    name="service_rating"
+                    x-model="rating"
+                    class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-brand focus:ring-2 focus:ring-brand/20 focus:outline-none"
+                  >
+                    <option value="">Not rated</option>
+                    {% for r in ratings %}
+                      <option value="{{ r }}">{{ r }} / 5</option>
+                    {% endfor %}
+                  </select>
+                </div>
+
+                <div :class="outcome === 'no_answer' ? 'sm:col-span-2' : ''">
+                  <label class="block text-xs font-medium text-slate-700 mb-1">Call note (optional)</label>
+                  <input
+                    type="text"
+                    name="note"
+                    placeholder="e.g. Taking meds well, reminded of clinic date"
+                    class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-brand focus:ring-2 focus:ring-brand/20 focus:outline-none"
+                  >
+                </div>
+              </div>
+
+              <div class="flex items-center justify-between gap-3 pt-1">
+                <p class="text-[11px] text-slate-500">
+                  <span x-show="outcome === 'worse' || outcome === 'returned'" class="text-amber-700 font-medium">
+                    This outcome will escalate the follow-up for verification.
+                  </span>
+                  <span x-show="outcome === 'no_answer'">
+                    Current no-answer attempts: {{ item.no_answer_count }} / {{ summary.max_attempts }}.
+                  </span>
+                  <span x-show="outcome === 'improved' || outcome === 'same'">
+                    This outcome marks the follow-up as done.
+                  </span>
+                </p>
+                <button
+                  type="submit"
+                  class="inline-flex items-center gap-1.5 rounded-xl bg-brand hover:bg-brand-azure px-4 py-2 text-xs font-semibold text-white transition cursor-pointer"
+                >
+                  <i data-lucide="save" class="size-3.5" aria-hidden="true"></i>
+                  Save call log
+                </button>
+              </div>
+            </form>
+
+            {# Past call attempts #}
+            {% if item.attempts %}
+              <div class="mt-4 pt-3 border-t border-slate-100">
+                <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">
+                  Call history ({{ item.attempts|length }})
+                </div>
+                <div class="space-y-1.5">
+                  {% for attempt in item.attempts %}
+                    <div class="flex flex-wrap items-center justify-between gap-2 text-xs rounded-lg bg-slate-50/80 px-3 py-1.5">
+                      <div class="flex flex-wrap items-center gap-2">
+                        <span class="font-medium px-2 py-0.5 rounded-full text-[11px]
+                          {% if attempt.outcome == 'worse' or attempt.outcome == 'returned' %}bg-red-50 text-red-700
+                          {% elif attempt.outcome == 'no_answer' %}bg-amber-50 text-amber-800
+                          {% else %}bg-emerald-50 text-emerald-800{% endif %}">
+                          {{ attempt.get_outcome_display }}
+                        </span>
+                        {% if attempt.service_rating %}
+                          <span class="inline-flex items-center gap-0.5 text-amber-600 font-medium">
+                            <i data-lucide="star" class="size-3 fill-current" aria-hidden="true"></i>
+                            {{ attempt.service_rating }}/5
+                          </span>
+                        {% endif %}
+                        {% if attempt.note %}
+                          <span class="text-slate-600">{{ attempt.note }}</span>
+                        {% endif %}
+                      </div>
+                      <span class="text-[11px] text-slate-400">
+                        {{ attempt.staff }} · {{ attempt.time|date:"d M, H:i" }}
+                      </span>
+                    </div>
+                  {% endfor %}
+                </div>
+              </div>
+            {% endif %}
+          </div>
+        </div>
+        {% endwith %}
+      {% endfor %}
+    </div>
+  {% endif %}
+</div>

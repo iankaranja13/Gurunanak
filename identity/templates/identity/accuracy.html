@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block title %}Accuracy{% endblock %}
+{% block content %}
+<div class="max-w-6xl mx-auto space-y-6">
+  <div class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-bold tracking-tight text-slate-900">Resolver accuracy</h1>
+      <p class="text-sm text-slate-500 mt-0.5">
+        Live precision and recall of <span class="font-mono text-slate-700">identity.resolver</span> against synthetic planted duplicates.
+      </p>
+    </div>
+    <div class="flex items-center gap-2 text-xs text-slate-500">
+      <span class="inline-flex items-center gap-1.5 rounded-full bg-white border border-slate-200 px-3 py-1.5 shadow-xs">
+        <i data-lucide="database" class="size-3.5 text-brand" aria-hidden="true"></i>
+        Hospital settings: Likely &ge; <strong class="text-slate-800">{{ default_likely }}</strong> · Review &ge; <strong class="text-slate-800">{{ default_review }}</strong>
+      </span>
+    </div>
+  </div>
+
+  {# Interactive What-if Threshold Simulator (read-only simulation via HTMX) #}
+  <form
+    id="accuracy-controls"
+    hx-get="{% url 'identity:accuracy' %}"
+    hx-target="#accuracy-results"
+    hx-trigger="change, input delay:200ms"
+    hx-indicator="#accuracy-spinner"
+    x-data="{ likely: {{ eval.likely_threshold }}, review: {{ eval.review_threshold }} }"
+    class="rounded-2xl bg-white border border-slate-200 shadow-sm p-5"
+  >
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+      <div class="flex items-center gap-2">
+        <div class="size-8 rounded-xl bg-brand/10 text-brand grid place-items-center">
+          <i data-lucide="sliders-horizontal" class="size-4" aria-hidden="true"></i>
+        </div>
+        <div>
+          <h2 class="text-sm font-semibold text-slate-900">Threshold simulator</h2>
+          <p class="text-xs text-slate-500">Test how band cut-offs affect precision and recall without changing saved hospital rules.</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <span id="accuracy-spinner" class="htmx-indicator inline-flex items-center gap-1 text-xs text-brand font-medium">
+          <i data-lucide="loader-circle" class="size-3.5 animate-spin" aria-hidden="true"></i>
+          Scoring…
+        </span>
+        <a
+          href="{% url 'identity:accuracy' %}"
+          class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-700 transition"
+        >
+          <i data-lucide="rotate-ccw" class="size-3.5" aria-hidden="true"></i>
+          Reset to defaults
+        </a>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div>
+        <div class="flex items-center justify-between text-xs mb-1.5">
+          <label for="id_likely" class="font-medium text-slate-700">Likely same person threshold</label>
+          <span class="font-mono font-semibold text-brand bg-brand/10 px-2 py-0.5 rounded" x-text="'≥ ' + likely">≥ {{ eval.likely_threshold }}</span>
+        </div>
+        <input
+          id="id_likely"
+          name="likely"
+          type="range"
+          min="40"
+          max="100"
+          step="1"
+          x-model.number="likely"
+          @input="if (review > likely) review = likely"
+          class="w-full accent-brand cursor-pointer"
+        >
+        <div class="flex justify-between text-[10px] text-slate-400 mt-1">
+          <span>40 (broader)</span>
+          <span>Default: {{ default_likely }}</span>
+          <span>100 (strictest)</span>
+        </div>
+      </div>
+
+      <div>
+        <div class="flex items-center justify-between text-xs mb-1.5">
+          <label for="id_review" class="font-medium text-slate-700">Needs review threshold</label>
+          <span class="font-mono font-semibold text-amber-800 bg-amber-100 px-2 py-0.5 rounded" x-text="'≥ ' + review">≥ {{ eval.review_threshold }}</span>
+        </div>
+        <input
+          id="id_review"
+          name="review"
+          type="range"
+          min="20"
+          max="95"
+          step="1"
+          x-model.number="review"
+          @input="if (review > likely) likely = review"
+          class="w-full accent-amber-600 cursor-pointer"
+        >
+        <div class="flex justify-between text-[10px] text-slate-400 mt-1">
+          <span>20 (more review)</span>
+          <span>Default: {{ default_review }}</span>
+          <span>95 (fewer review)</span>
+        </div>
+      </div>
+    </div>
+  </form>
+
+  <div id="accuracy-results">
+    {% include "identity/_accuracy_results.html" %}
+  </div>
+</div>
+{% endblock %}

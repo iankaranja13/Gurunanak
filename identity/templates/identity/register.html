@@ -1,0 +1,333 @@
+{% extends "base.html" %}
+{% block title %}Register patient{% endblock %}
+{% block content %}
+<div class="max-w-6xl mx-auto space-y-6">
+  <div class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-bold tracking-tight text-slate-900">Register patient</h1>
+      <p class="text-sm text-slate-500 mt-0.5">
+        Live duplicate check runs as you type. Confirm an existing record or issue a new <span class="font-mono text-slate-700">GNH</span> ID.
+      </p>
+    </div>
+    <a
+      href="{% url 'identity:register' %}"
+      class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 shadow-xs transition"
+    >
+      <i data-lucide="rotate-ccw" class="size-3.5" aria-hidden="true"></i>
+      Clear form
+    </a>
+  </div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    {# Left column: Registration form #}
+    <div class="lg:col-span-7 space-y-5">
+      <form
+        id="register-form"
+        method="post"
+        action="{% url 'identity:register' %}"
+        class="rounded-2xl bg-white border border-slate-200 shadow-sm overflow-hidden"
+      >
+        {% csrf_token %}
+
+        {% if needs_confirmation %}
+          <div class="bg-amber-50 border-b border-amber-200 px-6 py-4 flex items-start gap-3" role="alert">
+            <i data-lucide="shield-alert" class="size-5 text-amber-700 shrink-0 mt-0.5" aria-hidden="true"></i>
+            <div class="text-sm text-amber-950 space-y-1">
+              <p class="font-semibold">Possible match found — please verify before creating a new ID.</p>
+              <p class="text-xs text-amber-800">
+                Review the matching record(s) on the right and click <strong>Use existing record</strong> if this is the same patient.
+                If you are sure this is a different person, click <strong>Create new record anyway</strong> below — it will still be flagged for the review queue.
+              </p>
+            </div>
+          </div>
+          <input type="hidden" name="confirm_new" value="1">
+        {% endif %}
+
+        {% if form.non_field_errors %}
+          <div class="mx-6 mt-5 rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700" role="alert">
+            {{ form.non_field_errors }}
+          </div>
+        {% endif %}
+
+        <div class="p-6 space-y-6">
+          {# Section 1: Patient identity #}
+          <section class="space-y-4">
+            <div class="flex items-center gap-2 border-b border-slate-100 pb-2">
+              <i data-lucide="id-card" class="size-4 text-brand" aria-hidden="true"></i>
+              <h2 class="text-sm font-semibold text-slate-900">1. Patient identity</h2>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <label for="id_first_name" class="block text-xs font-medium text-slate-700 mb-1">
+                  First name <span class="text-red-600">*</span>
+                </label>
+                <input
+                  id="id_first_name"
+                  name="first_name"
+                  type="text"
+                  value="{{ form.first_name.value|default:'' }}"
+                  required
+                  autofocus
+                  placeholder="e.g. Mary"
+                  hx-get="{% url 'identity:register_matches' %}"
+                  hx-trigger="keyup changed delay:250ms, change"
+                  hx-include="#register-form"
+                  hx-target="#live-matches"
+                  hx-indicator="#match-spinner"
+                  class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-brand focus:ring-2 focus:ring-brand/20 focus:outline-none"
+                >
+                {% if form.first_name.errors %}
+                  <p class="mt-1 text-xs text-red-600">{{ form.first_name.errors.0 }}</p>
+                {% endif %}
+              </div>
+
+              <div>
+                <label for="id_middle_name" class="block text-xs font-medium text-slate-700 mb-1">Middle name</label>
+                <input
+                  id="id_middle_name"
+                  name="middle_name"
+                  type="text"
+                  value="{{ form.middle_name.value|default:'' }}"
+                  placeholder="e.g. Wanjiru"
+                  hx-get="{% url 'identity:register_matches' %}"
+                  hx-trigger="keyup changed delay:250ms, change"
+                  hx-include="#register-form"
+                  hx-target="#live-matches"
+                  hx-indicator="#match-spinner"
+                  class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-brand focus:ring-2 focus:ring-brand/20 focus:outline-none"
+                >
+              </div>
+
+              <div>
+                <label for="id_last_name" class="block text-xs font-medium text-slate-700 mb-1">
+                  Last name <span class="text-red-600">*</span>
+                </label>
+                <input
+                  id="id_last_name"
+                  name="last_name"
+                  type="text"
+                  value="{{ form.last_name.value|default:'' }}"
+                  required
+                  placeholder="e.g. Kamau"
+                  hx-get="{% url 'identity:register_matches' %}"
+                  hx-trigger="keyup changed delay:250ms, change"
+                  hx-include="#register-form"
+                  hx-target="#live-matches"
+                  hx-indicator="#match-spinner"
+                  class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-brand focus:ring-2 focus:ring-brand/20 focus:outline-none"
+                >
+                {% if form.last_name.errors %}
+                  <p class="mt-1 text-xs text-red-600">{{ form.last_name.errors.0 }}</p>
+                {% endif %}
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label for="id_date_of_birth" class="block text-xs font-medium text-slate-700 mb-1">Date of birth</label>
+                <input
+                  id="id_date_of_birth"
+                  name="date_of_birth"
+                  type="date"
+                  value="{{ form.date_of_birth.value|default:'' }}"
+                  hx-get="{% url 'identity:register_matches' %}"
+                  hx-trigger="change"
+                  hx-include="#register-form"
+                  hx-target="#live-matches"
+                  hx-indicator="#match-spinner"
+                  class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-brand focus:ring-2 focus:ring-brand/20 focus:outline-none"
+                >
+                {% if form.date_of_birth.errors %}
+                  <p class="mt-1 text-xs text-red-600">{{ form.date_of_birth.errors.0 }}</p>
+                {% endif %}
+                <label class="mt-2 inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    name="dob_is_estimated"
+                    {% if form.dob_is_estimated.value %}checked{% endif %}
+                    hx-get="{% url 'identity:register_matches' %}"
+                    hx-trigger="change"
+                    hx-include="#register-form"
+                    hx-target="#live-matches"
+                    hx-indicator="#match-spinner"
+                    class="rounded border-slate-300 text-brand focus:ring-brand"
+                  >
+                  Date of birth is estimated (counts for less in matching)
+                </label>
+              </div>
+
+              <div>
+                <label for="id_sex" class="block text-xs font-medium text-slate-700 mb-1">Sex</label>
+                <select
+                  id="id_sex"
+                  name="sex"
+                  hx-get="{% url 'identity:register_matches' %}"
+                  hx-trigger="change"
+                  hx-include="#register-form"
+                  hx-target="#live-matches"
+                  hx-indicator="#match-spinner"
+                  class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-brand focus:ring-2 focus:ring-brand/20 focus:outline-none"
+                >
+                  {% for value, label in form.fields.sex.choices %}
+                    <option value="{{ value }}" {% if form.sex.value == value or not form.sex.value and value == 'U' %}selected{% endif %}>{{ label }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+            </div>
+          </section>
+
+          {# Section 2: Contact & National ID #}
+          <section class="space-y-4">
+            <div class="flex items-center gap-2 border-b border-slate-100 pb-2">
+              <i data-lucide="phone" class="size-4 text-brand" aria-hidden="true"></i>
+              <h2 class="text-sm font-semibold text-slate-900">2. Contact &amp; identification</h2>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label for="id_phone" class="block text-xs font-medium text-slate-700 mb-1">Phone number</label>
+                <input
+                  id="id_phone"
+                  name="phone"
+                  type="tel"
+                  value="{{ form.phone.value|default:'' }}"
+                  placeholder="0712 345 678 or +254712345678"
+                  hx-get="{% url 'identity:register_matches' %}"
+                  hx-trigger="keyup changed delay:250ms, change"
+                  hx-include="#register-form"
+                  hx-target="#live-matches"
+                  hx-indicator="#match-spinner"
+                  class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-brand focus:ring-2 focus:ring-brand/20 focus:outline-none"
+                >
+                <p class="mt-1 text-[11px] text-slate-400">Stored automatically as 2547xxxxxxxx.</p>
+                {% if form.phone.errors %}
+                  <p class="mt-1 text-xs text-red-600">{{ form.phone.errors.0 }}</p>
+                {% endif %}
+              </div>
+
+              <div>
+                <label for="id_national_id" class="block text-xs font-medium text-slate-700 mb-1">National ID / Passport</label>
+                <input
+                  id="id_national_id"
+                  name="national_id"
+                  type="text"
+                  value="{{ form.national_id.value|default:'' }}"
+                  placeholder="Optional"
+                  hx-get="{% url 'identity:register_matches' %}"
+                  hx-trigger="keyup changed delay:250ms, change"
+                  hx-include="#register-form"
+                  hx-target="#live-matches"
+                  hx-indicator="#match-spinner"
+                  class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-brand focus:ring-2 focus:ring-brand/20 focus:outline-none"
+                >
+                {% if form.national_id.errors %}
+                  <p class="mt-1 text-xs text-red-600">{{ form.national_id.errors.0 }}</p>
+                {% endif %}
+              </div>
+            </div>
+          </section>
+
+          {# Section 3: Next of kin #}
+          <section class="space-y-4">
+            <div class="flex items-center gap-2 border-b border-slate-100 pb-2">
+              <i data-lucide="users" class="size-4 text-brand" aria-hidden="true"></i>
+              <h2 class="text-sm font-semibold text-slate-900">3. Next of kin <span class="text-xs font-normal text-slate-400">(optional)</span></h2>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <label for="id_next_of_kin_name" class="block text-xs font-medium text-slate-700 mb-1">Full name</label>
+                <input
+                  id="id_next_of_kin_name"
+                  name="next_of_kin_name"
+                  type="text"
+                  value="{{ form.next_of_kin_name.value|default:'' }}"
+                  placeholder="e.g. Samuel Kamau"
+                  class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-brand focus:ring-2 focus:ring-brand/20 focus:outline-none"
+                >
+              </div>
+              <div>
+                <label for="id_next_of_kin_relationship" class="block text-xs font-medium text-slate-700 mb-1">Relationship</label>
+                <input
+                  id="id_next_of_kin_relationship"
+                  name="next_of_kin_relationship"
+                  type="text"
+                  value="{{ form.next_of_kin_relationship.value|default:'' }}"
+                  placeholder="e.g. Spouse, Parent"
+                  class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-brand focus:ring-2 focus:ring-brand/20 focus:outline-none"
+                >
+              </div>
+              <div>
+                <label for="id_next_of_kin_phone" class="block text-xs font-medium text-slate-700 mb-1">Phone</label>
+                <input
+                  id="id_next_of_kin_phone"
+                  name="next_of_kin_phone"
+                  type="tel"
+                  value="{{ form.next_of_kin_phone.value|default:'' }}"
+                  placeholder="07xx xxx xxx"
+                  class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-brand focus:ring-2 focus:ring-brand/20 focus:outline-none"
+                >
+                {% if form.next_of_kin_phone.errors %}
+                  <p class="mt-1 text-xs text-red-600">{{ form.next_of_kin_phone.errors.0 }}</p>
+                {% endif %}
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <div class="px-6 py-4 bg-slate-50 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+          <p class="text-xs text-slate-500">
+            All registration decisions are recorded in the audit log.
+          </p>
+          {% if needs_confirmation %}
+            <button
+              type="submit"
+              class="inline-flex items-center gap-2 rounded-xl bg-amber-600 hover:bg-amber-700 px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition cursor-pointer"
+            >
+              <i data-lucide="user-plus" class="size-4" aria-hidden="true"></i>
+              Different person — create new record anyway
+            </button>
+          {% else %}
+            <button
+              type="submit"
+              class="inline-flex items-center gap-2 rounded-xl bg-brand hover:bg-brand-azure px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition cursor-pointer"
+            >
+              <i data-lucide="user-plus" class="size-4" aria-hidden="true"></i>
+              Register new patient
+            </button>
+          {% endif %}
+        </div>
+      </form>
+
+      {# Recent registrations (demographics only) #}
+      {% if recent_patients %}
+        <div class="rounded-2xl bg-white border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-500">Recently registered</h2>
+            <span class="text-[11px] text-slate-400">Latest {{ recent_patients|length }}</span>
+          </div>
+          <div class="divide-y divide-slate-100">
+            {% for p in recent_patients %}
+              <div class="px-5 py-3 flex items-center justify-between gap-3 text-sm">
+                <div class="min-w-0">
+                  <span class="font-medium text-slate-900">{{ p.full_name }}</span>
+                  <span class="ml-2 font-mono text-xs text-brand bg-brand/8 px-1.5 py-0.5 rounded">{{ p.gnh_id }}</span>
+                </div>
+                <div class="shrink-0 text-xs text-slate-500 font-mono">
+                  {{ p.phone|default:"No phone" }}
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+      {% endif %}
+    </div>
+
+    {# Right column: Sticky live duplicate check panel #}
+    <div id="live-matches" class="lg:col-span-5 lg:sticky lg:top-6">
+      {% include "identity/_register_matches.html" %}
+    </div>
+  </div>
+</div>
+{% endblock %}

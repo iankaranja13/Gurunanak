@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Discharge follow-up{% endblock %}
+{% block content %}
+<div class="max-w-6xl mx-auto space-y-6">
+  <div class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-bold tracking-tight text-slate-900">Discharge follow-up</h1>
+      <p class="text-sm text-slate-500 mt-0.5">
+        Post-discharge calls, service ratings, and escalations for patients reporting worse symptoms or no answer after {{ summary.max_attempts }} tries.
+      </p>
+    </div>
+    <span class="inline-flex items-center gap-1.5 rounded-full bg-white border border-slate-200 px-3 py-1.5 text-xs text-slate-600 shadow-xs">
+      <i data-lucide="phone-outgoing" class="size-3.5 text-brand" aria-hidden="true"></i>
+      Escalation rule: <strong class="text-slate-900">Worse / Returned</strong> or <strong class="text-slate-900">{{ summary.max_attempts }}&times; No answer</strong>
+    </span>
+  </div>
+
+  {# Search bar #}
+  <div class="rounded-2xl bg-white border border-slate-200 shadow-sm p-4 flex flex-wrap items-center justify-between gap-3">
+    <div class="relative flex-1 min-w-[220px]">
+      <i data-lucide="search" class="pointer-events-none size-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" aria-hidden="true"></i>
+      <input
+        type="search"
+        name="q"
+        value="{{ query }}"
+        placeholder="Search by patient name, GNH ID, or phone…"
+        hx-get="{% url 'outreach:follow_ups' %}"
+        hx-trigger="keyup changed delay:250ms, search"
+        hx-target="#follow-up-list"
+        hx-include="[name='tab']"
+        hx-indicator="#followup-spinner"
+        class="w-full rounded-xl border border-slate-300 pl-10 pr-3.5 py-2 text-sm focus:border-brand focus:ring-2 focus:ring-brand/20 focus:outline-none"
+      >
+    </div>
+    <span id="followup-spinner" class="htmx-indicator inline-flex items-center gap-1 text-xs text-brand font-medium">
+      <i data-lucide="loader-circle" class="size-3.5 animate-spin" aria-hidden="true"></i>
+      Updating…
+    </span>
+  </div>
+
+  <div id="follow-up-list">
+    {% include "outreach/_follow_up_list.html" %}
+  </div>
+</div>
+{% endblock %}

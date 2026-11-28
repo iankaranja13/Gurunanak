@@ -1,0 +1,245 @@
+{# HTMX fragment for identity:accuracy — strictly non-clinical demographic data only. #}
+<div class="space-y-6">
+  {% if eval.csv_missing %}
+    <div class="rounded-2xl bg-amber-50 border border-amber-200 p-5 flex items-start gap-3" role="alert">
+      <i data-lucide="triangle-alert" class="size-5 text-amber-700 shrink-0 mt-0.5" aria-hidden="true"></i>
+      <div class="text-sm text-amber-950">
+        <p class="font-semibold">Planted duplicates file not found.</p>
+        <p class="text-xs text-amber-800 mt-0.5">
+          Run <code class="font-mono bg-amber-100 px-1.5 py-0.5 rounded">manage.py seed_demo</code> to generate <code class="font-mono">identity/data/planted_duplicates.csv</code>.
+        </p>
+      </div>
+    </div>
+  {% elif eval.planted_count == 0 %}
+    <div class="rounded-2xl bg-slate-50 border border-slate-200 p-6 text-center text-sm text-slate-600">
+      No planted duplicate pairs match the current patients in the database. Run <code class="font-mono">manage.py reset_demo</code> to reload synthetic patients.
+    </div>
+  {% else %}
+    {% if is_simulated %}
+      <div class="rounded-xl bg-brand/8 border border-brand/20 px-4 py-2.5 flex items-center justify-between gap-2 text-xs text-brand">
+        <span class="inline-flex items-center gap-1.5 font-medium">
+          <i data-lucide="sparkles" class="size-3.5" aria-hidden="true"></i>
+          Simulating thresholds: Likely &ge; {{ eval.likely_threshold }}, Review &ge; {{ eval.review_threshold }} (saved settings unchanged).
+        </span>
+      </div>
+    {% endif %}
+
+    {# Top KPI summary cards #}
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      {# Card 1: Strict Likely band #}
+      <div class="rounded-2xl bg-white border border-slate-200 shadow-sm p-5 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Likely band (&ge; {{ eval.likely_threshold }})</span>
+          <span class="rounded-full bg-brand/10 text-brand px-2 py-0.5 text-[11px] font-medium">Auto-flagged</span>
+        </div>
+        <div class="grid grid-cols-3 gap-2 pt-1">
+          <div>
+            <div class="text-2xl font-bold text-slate-900">{{ eval.likely_report.precision_pct }}%</div>
+            <div class="text-[11px] text-slate-500">Precision</div>
+          </div>
+          <div>
+            <div class="text-2xl font-bold text-brand">{{ eval.likely_report.recall_pct }}%</div>
+            <div class="text-[11px] text-slate-500">Recall</div>
+          </div>
+          <div>
+            <div class="text-2xl font-bold text-slate-700">{{ eval.likely_report.f1_pct }}%</div>
+            <div class="text-[11px] text-slate-500">F1 score</div>
+          </div>
+        </div>
+        <div class="pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+          <span>TP: <strong class="text-emerald-700">{{ eval.likely_report.true_positives }}</strong></span>
+          <span>FP: <strong class="{% if eval.likely_report.false_positives %}text-red-600{% else %}text-slate-700{% endif %}">{{ eval.likely_report.false_positives }}</strong></span>
+          <span>FN: <strong class="text-amber-700">{{ eval.likely_report.false_negatives }}</strong></span>
+        </div>
+      </div>
+
+      {# Card 2: Combined Likely + Review #}
+      <div class="rounded-2xl bg-white border border-slate-200 shadow-sm p-5 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Likely + Review (&ge; {{ eval.review_threshold }})</span>
+          <span class="rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 text-[11px] font-medium">Surfaced to staff</span>
+        </div>
+        <div class="grid grid-cols-3 gap-2 pt-1">
+          <div>
+            <div class="text-2xl font-bold text-slate-900">{{ eval.combined_report.precision_pct }}%</div>
+            <div class="text-[11px] text-slate-500">Precision</div>
+          </div>
+          <div>
+            <div class="text-2xl font-bold text-emerald-700">{{ eval.combined_report.recall_pct }}%</div>
+            <div class="text-[11px] text-slate-500">Recall</div>
+          </div>
+          <div>
+            <div class="text-2xl font-bold text-slate-700">{{ eval.combined_report.f1_pct }}%</div>
+            <div class="text-[11px] text-slate-500">F1 score</div>
+          </div>
+        </div>
+        <div class="pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+          <span>TP: <strong class="text-emerald-700">{{ eval.combined_report.true_positives }}</strong></span>
+          <span>FP: <strong class="{% if eval.combined_report.false_positives %}text-red-600{% else %}text-slate-700{% endif %}">{{ eval.combined_report.false_positives }}</strong></span>
+          <span>FN: <strong class="{% if eval.combined_report.false_negatives %}text-red-600{% else %}text-slate-700{% endif %}">{{ eval.combined_report.false_negatives }}</strong></span>
+        </div>
+      </div>
+
+      {# Card 3: Confusion Matrix & Dataset Scope #}
+      <div class="rounded-2xl bg-white border border-slate-200 shadow-sm p-5 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Confusion matrix (Likely + Review)</span>
+          <span class="text-[11px] text-slate-400">{{ eval.total_patients }} patients</span>
+        </div>
+        <div class="grid grid-cols-2 gap-2 text-center">
+          <div class="rounded-xl bg-emerald-50 border border-emerald-200/80 p-2">
+            <div class="text-lg font-bold text-emerald-800">{{ eval.combined_report.true_positives }}</div>
+            <div class="text-[10px] font-medium text-emerald-700">True Positives</div>
+          </div>
+          <div class="rounded-xl {% if eval.combined_report.false_positives %}bg-red-50 border-red-200{% else %}bg-slate-50 border-slate-200{% endif %} border p-2">
+            <div class="text-lg font-bold {% if eval.combined_report.false_positives %}text-red-700{% else %}text-slate-700{% endif %}">{{ eval.combined_report.false_positives }}</div>
+            <div class="text-[10px] font-medium text-slate-500">False Positives</div>
+          </div>
+          <div class="rounded-xl {% if eval.combined_report.false_negatives %}bg-amber-50 border-amber-200{% else %}bg-slate-50 border-slate-200{% endif %} border p-2">
+            <div class="text-lg font-bold {% if eval.combined_report.false_negatives %}text-amber-800{% else %}text-slate-700{% endif %}">{{ eval.combined_report.false_negatives }}</div>
+            <div class="text-[10px] font-medium text-slate-500">False Negatives</div>
+          </div>
+          <div class="rounded-xl bg-slate-50 border border-slate-200 p-2">
+            <div class="text-lg font-bold text-slate-700">{{ eval.true_negatives_combined }}</div>
+            <div class="text-[10px] font-medium text-slate-500">True Negatives</div>
+          </div>
+        </div>
+        <p class="text-[11px] text-slate-400 text-center">
+          {{ eval.planted_count }} planted duplicates out of {{ eval.total_pairs_checked }} total pairs checked.
+        </p>
+      </div>
+    </div>
+
+    {# Breakdown by duplicate kind #}
+    <div class="rounded-2xl bg-white border border-slate-200 shadow-sm p-5">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <div>
+          <h2 class="text-sm font-semibold text-slate-900">Performance by duplicate type</h2>
+          <p class="text-xs text-slate-500">Click any category to filter the pair table below.</p>
+        </div>
+        <div class="flex items-center gap-3 text-[11px] text-slate-500">
+          <span class="inline-flex items-center gap-1"><span class="size-2.5 rounded-full bg-brand"></span> Likely</span>
+          <span class="inline-flex items-center gap-1"><span class="size-2.5 rounded-full bg-amber-400"></span> Review</span>
+          <span class="inline-flex items-center gap-1"><span class="size-2.5 rounded-full bg-red-400"></span> Missed</span>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        {% for item in eval.by_kind %}
+          <button
+            type="button"
+            hx-get="{% url 'identity:accuracy' %}?likely={{ eval.likely_threshold }}&review={{ eval.review_threshold }}&filter=all&kind={% if kind_filter == item.kind %}{% else %}{{ item.kind }}{% endif %}"
+            hx-target="#accuracy-results"
+            class="text-left rounded-xl border p-3.5 transition cursor-pointer {% if kind_filter == item.kind %}border-brand bg-brand/5 ring-1 ring-brand/20{% else %}border-slate-200 hover:border-slate-300 bg-slate-50/50{% endif %}"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-semibold text-slate-800 truncate">{{ item.label }}</span>
+              <span class="text-xs font-mono font-semibold text-slate-600">{{ item.caught }}/{{ item.total }}</span>
+            </div>
+            <div class="mt-2 h-2 w-full rounded-full bg-slate-200 overflow-hidden flex">
+              {% if item.likely %}
+                <div class="bg-brand h-full" style="width: {% widthratio item.likely item.total 100 %}%"></div>
+              {% endif %}
+              {% if item.review %}
+                <div class="bg-amber-400 h-full" style="width: {% widthratio item.review item.total 100 %}%"></div>
+              {% endif %}
+              {% if item.missed %}
+                <div class="bg-red-400 h-full" style="width: {% widthratio item.missed item.total 100 %}%"></div>
+              {% endif %}
+            </div>
+            <div class="mt-1.5 flex items-center gap-2 text-[10px] text-slate-500">
+              <span>{{ item.likely }} likely</span>
+              <span>·</span>
+              <span>{{ item.review }} review</span>
+              {% if item.missed %}
+                <span>·</span>
+                <span class="text-red-600 font-medium">{{ item.missed }} missed</span>
+              {% endif %}
+            </div>
+          </button>
+        {% endfor %}
+      </div>
+    </div>
+
+    {# Pair-by-pair audit table #}
+    <div class="rounded-2xl bg-white border border-slate-200 shadow-sm overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-sm font-semibold text-slate-900">Evaluated pairs</h2>
+          <p class="text-xs text-slate-500">
+            Showing {{ rows|length }} pair{{ rows|length|pluralize }}
+            {% if kind_filter %}in category <strong class="text-slate-700">{{ kind_filter }}</strong>{% endif %}.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5 text-xs">
+          <button type="button" hx-get="{% url 'identity:accuracy' %}?likely={{ eval.likely_threshold }}&review={{ eval.review_threshold }}&filter=all" hx-target="#accuracy-results" class="rounded-lg px-2.5 py-1 font-medium transition cursor-pointer {% if band_filter == 'all' and not kind_filter %}bg-brand text-white{% else %}bg-slate-100 text-slate-600 hover:bg-slate-200{% endif %}">
+            All planted ({{ eval.planted_count }})
+          </button>
+          <button type="button" hx-get="{% url 'identity:accuracy' %}?likely={{ eval.likely_threshold }}&review={{ eval.review_threshold }}&filter=likely" hx-target="#accuracy-results" class="rounded-lg px-2.5 py-1 font-medium transition cursor-pointer {% if band_filter == 'likely' %}bg-brand text-white{% else %}bg-slate-100 text-slate-600 hover:bg-slate-200{% endif %}">
+            Likely ({{ eval.likely_report.true_positives }})
+          </button>
+          <button type="button" hx-get="{% url 'identity:accuracy' %}?likely={{ eval.likely_threshold }}&review={{ eval.review_threshold }}&filter=review" hx-target="#accuracy-results" class="rounded-lg px-2.5 py-1 font-medium transition cursor-pointer {% if band_filter == 'review' %}bg-amber-600 text-white{% else %}bg-slate-100 text-slate-600 hover:bg-slate-200{% endif %}">
+            Needs review ({{ review_only_count }})
+          </button>
+          <button type="button" hx-get="{% url 'identity:accuracy' %}?likely={{ eval.likely_threshold }}&review={{ eval.review_threshold }}&filter=missed" hx-target="#accuracy-results" class="rounded-lg px-2.5 py-1 font-medium transition cursor-pointer {% if band_filter == 'missed' %}bg-red-600 text-white{% else %}bg-slate-100 text-slate-600 hover:bg-slate-200{% endif %}">
+            Missed ({{ eval.combined_report.false_negatives }})
+          </button>
+          <button type="button" hx-get="{% url 'identity:accuracy' %}?likely={{ eval.likely_threshold }}&review={{ eval.review_threshold }}&filter=fp" hx-target="#accuracy-results" class="rounded-lg px-2.5 py-1 font-medium transition cursor-pointer {% if band_filter == 'fp' %}bg-red-600 text-white{% else %}bg-slate-100 text-slate-600 hover:bg-slate-200{% endif %}">
+            False alarms ({{ eval.combined_report.false_positives }})
+          </button>
+        </div>
+      </div>
+
+      {% if rows %}
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-sm">
+            <thead class="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-100">
+              <tr>
+                <th class="px-5 py-3 font-semibold">Record A</th>
+                <th class="px-5 py-3 font-semibold">Record B</th>
+                <th class="px-5 py-3 font-semibold">Type</th>
+                <th class="px-5 py-3 font-semibold">Score &amp; band</th>
+                <th class="px-5 py-3 font-semibold">Reasons</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              {% for pair in rows %}
+                <tr class="hover:bg-slate-50/70">
+                  <td class="px-5 py-3">
+                    <div class="font-medium text-slate-900">{{ pair.name_a }}</div>
+                    <div class="font-mono text-xs text-slate-500">{{ pair.gnh_id_a }}</div>
+                  </td>
+                  <td class="px-5 py-3">
+                    <div class="font-medium text-slate-900">{{ pair.name_b }}</div>
+                    <div class="font-mono text-xs text-slate-500">{{ pair.gnh_id_b }}</div>
+                  </td>
+                  <td class="px-5 py-3 text-xs text-slate-600 whitespace-nowrap">
+                    {{ pair.kind_label }}
+                  </td>
+                  <td class="px-5 py-3 whitespace-nowrap">
+                    <span class="font-mono font-bold text-slate-900">{{ pair.score }}</span>
+                    {% include "identity/_band.html" with band=pair.band label=pair.band_label %}
+                  </td>
+                  <td class="px-5 py-3">
+                    <div class="flex flex-wrap gap-1">
+                      {% for pts, note in pair.reasons %}
+                        <span class="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium {% if pts > 0 %}bg-emerald-50 text-emerald-800{% else %}bg-red-50 text-red-700{% endif %}">
+                          {% if pts > 0 %}+{% endif %}{{ pts }} {{ note }}
+                        </span>
+                      {% endfor %}
+                    </div>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="p-8 text-center text-sm text-slate-500">
+          No pairs in this filter bucket.
+        </div>
+      {% endif %}
+    </div>
+  {% endif %}
+</div>
