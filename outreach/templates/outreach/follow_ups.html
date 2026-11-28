@@ -8,7 +8,32 @@
   <a href="?tab=due" class="rounded-full px-3 py-1 border {% if tab == 'due' %}bg-brand text-white border-brand{% else %}bg-white border-slate-300{% endif %}">To call {{ counts.due }}</a>
   <a href="?tab=escalated" class="rounded-full px-3 py-1 border {% if tab == 'escalated' %}bg-amber-500 text-white border-amber-500{% else %}bg-white border-slate-300{% endif %}">Escalations {{ counts.escalated }}</a>
   <a href="?tab=done" class="rounded-full px-3 py-1 border {% if tab == 'done' %}bg-brand text-white border-brand{% else %}bg-white border-slate-300{% endif %}">Done {{ counts.done }}</a>
+  {% if show_ward %}<a href="?tab=ward" class="ml-auto rounded-full px-3 py-1 border flex items-center gap-1 {% if tab == 'ward' %}bg-brand text-white border-brand{% else %}bg-white border-slate-300{% endif %}"><i data-lucide="bed-double" class="size-4" aria-hidden="true"></i>On the ward · discharge</a>{% endif %}
 </nav>
+
+{% if tab == 'ward' %}
+{% load outreach %}
+<div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+  <table class="w-full text-sm">
+    <thead class="bg-slate-50 text-left text-slate-500">
+      <tr><th class="px-3 py-2">Bed</th><th class="px-3 py-2">Patient</th><th class="px-3 py-2">Doctor</th><th class="px-3 py-2">Admitted</th><th class="px-3 py-2"></th></tr>
+    </thead>
+    <tbody>
+    {% for adm in on_ward %}
+      <tr class="border-t border-slate-100">
+        <td class="px-3 py-2 text-xs">{{ adm.bed.ward }}<div class="font-medium text-sm">{{ adm.bed.label }}</div></td>
+        <td class="px-3 py-2">{{ adm.patient.full_name }}<div class="font-mono text-xs text-slate-500">{{ adm.patient.gnh_id }}</div></td>
+        <td class="px-3 py-2 text-xs">{{ adm.doctor }}</td>
+        <td class="px-3 py-2 text-xs">{{ adm.admitted_at|date:"d M H:i" }}</td>
+        <td class="px-3 py-2 text-right">{% discharge_button adm %}</td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="5" class="px-3 py-6 text-center text-slate-500">No patients on the wards.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
 
 {% if missing %}
 <div class="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm">
@@ -61,4 +86,5 @@
     </tbody>
   </table>
 </div>
+{% endif %}
 {% endblock %}

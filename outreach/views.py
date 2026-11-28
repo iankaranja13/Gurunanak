@@ -3,6 +3,7 @@
 from django.contrib import messages
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
@@ -11,19 +12,23 @@ from core.permissions import can_see_clinical, role_required
 from core.roles import Role
 from identity.models import Patient
 from outreach import services
-from outreach.forms import CampForm, FollowUpCallForm, NoteForm, ReferralForm
+from outreach.forms import CampForm, DischargeForm, FollowUpCallForm, NoteForm, ReferralForm
 from outreach.models import Camp, CampReferral, FollowUpStatus, ReferralStatus
+from outreach.permissions import DISCHARGE_ROLES, can_discharge
 
 OUTREACH_ROLES = (Role.RECEPTIONIST, Role.NURSE, Role.SUPERVISOR, Role.ADMIN)
 FOLLOW_UP_ROLES = (*OUTREACH_ROLES, Role.DOCTOR)  # doctors verify escalations
 
 
+def _safe_next(request: HttpRequest, nxt: str) -> str:
+    """`nxt` if it points at this site (e.g. the ward board), else ""."""
+    return nxt if nxt and url_has_allowed_host_and_scheme(nxt, allowed_hosts={request.get_host()}) else ""
+
+
 def _back(request: HttpRequest, pk: int) -> HttpResponse:
     """Return to ?next= (same site only, e.g. the call list) or the referral page."""
-    nxt = request.POST.get("next", "")
-    if nxt and url_has_allowed_host_and_scheme(nxt, allowed_hosts={request.get_host()}):
-        return redirect(nxt)
-    return redirect("outreach:referral_detail", pk=pk)
+    nxt = _safe_next(request, request.POST.get("next", ""))
+    return redirect(nxt) if nxt else redirect("outreach:referral_detail", pk=pk)
 
 
 # ---------------------------------------------------------------- health camps
@@ -162,6 +167,9 @@ def follow_ups(request: HttpRequest) -> HttpResponse:
         return redirect("outreach:follow_ups")
 
     tab = request.GET.get("tab", "due")
+    show_ward = can_discharge(request.user)
+    if tab == "ward" and not show_ward:
+        tab = "due"
     rows = services.follow_ups_with_counts()
     today = timezone.localdate()
     counts = {s: rows.filter(status=s).count() for s in FollowUpStatus.values}
@@ -180,7 +188,47 @@ def follow_ups(request: HttpRequest) -> HttpResponse:
             "today": today,
             "missing": services.discharged_without_follow_up(),
             "max_attempts": services.max_attempts(),
+            "show_ward": show_ward,
+            "on_ward": services.current_admissions() if tab == "ward" else [],
         },
+    )
+
+
+@role_required(*DISCHARGE_ROLES)
+def discharge(request: HttpRequest, pk: int) -> HttpResponse:
+    """Discharge a patient; the follow-up call is created in the same step. Reception can't discharge."""
+    from clinical.models import Admission
+
+    adm = get_object_or_404(Admission.objects.select_related("patient", "bed__ward", "doctor"), pk=pk)
+    nxt = _safe_next(request, request.POST.get("next") or request.GET.get("next", ""))
+    if adm.discharged_at is not None:
+        messages.info(request, f"{adm.patient.full_name} was already discharged.")
+        return redirect(nxt or "outreach:follow_ups")
+    form = DischargeForm(
+        request.POST or None,
+        initial={"due_in_days": services.default_follow_up_days(), "next_clinic": services.clinic_for_admission(adm)},
+    )
+    if request.method == "POST" and form.is_valid():
+        try:
+            follow_up = services.discharge_admission(
+                adm,
+                user=request.user,
+                due_in_days=form.cleaned_data["due_in_days"],
+                next_clinic=form.cleaned_data["next_clinic"],
+            )
+        except services.AlreadyDischarged as exc:
+            messages.info(request, f"{adm.patient.full_name}: {exc}.")
+            return redirect(nxt or "outreach:follow_ups")
+        messages.success(
+            request,
+            f"{adm.patient.full_name} discharged from {adm.bed.label}. "
+            f"Follow-up call due {follow_up.due_date:%a %d %b}.",
+        )
+        return redirect(nxt or "outreach:follow_ups")
+    return render(
+        request,
+        "outreach/discharge.html",
+        {"adm": adm, "form": form, "next": nxt, "back": nxt or reverse("outreach:follow_ups") + "?tab=ward"},
     )
 
 

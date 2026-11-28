@@ -25,6 +25,10 @@ PATIENTS = [  # first, middle, last, phone, sex
     ("Peter", "Kiprono", "Rotich", "254701987654", "M"),
     ("Grace", "Akinyi", "Odhiambo", "254711222333", "F"),
     ("Joseph", "", "Mutua", "254798765432", "M"),
+    # Still on Ward B, to discharge live in the demo:
+    ("Esther", "Njeri", "Wairimu", "254720555666", "F"),
+    ("Ali", "", "Omar", "254741333444", "M"),
+    ("Lucy", "Moraa", "Nyaboke", "", "F"),  # no phone: discharge screen asks staff to verify
 ]
 
 # participant, phone as written at the camp, reason, clinic, status
@@ -67,7 +71,7 @@ class Command(BaseCommand):
             "Eye Clinic": Clinic.objects.get_or_create(name="Eye Clinic", defaults={"department": medicine})[0],
         }
         ward, _ = Ward.objects.get_or_create(name="Ward B", defaults={"department": medicine})
-        beds = [Bed.objects.get_or_create(ward=ward, label=f"B-{n:02d}")[0] for n in range(10, 16)]
+        beds = [Bed.objects.get_or_create(ward=ward, label=f"B-{n:02d}")[0] for n in range(10, 19)]
 
         patients = []
         for first, middle, last, phone, sex in PATIENTS:
@@ -86,7 +90,7 @@ class Command(BaseCommand):
             (4, 6, []),
             (5, 3, []),
         ]
-        for (idx, days, calls), bed in zip(plan, beds, strict=True):
+        for (idx, days, calls), bed in zip(plan, beds[:6], strict=True):
             adm = Admission.objects.create(
                 patient=patients[idx],
                 bed=bed,
@@ -107,6 +111,11 @@ class Command(BaseCommand):
             elif calls and calls[-1] != Outcome.NO_ANSWER:
                 follow_up.status = FollowUpStatus.DONE
             follow_up.save(update_fields=["status"])
+
+        for idx, bed, days in [(6, beds[6], 3), (7, beds[7], 2), (8, beds[8], 1)]:
+            Admission.objects.create(
+                patient=patients[idx], bed=bed, doctor=doctor, admitted_at=now - timedelta(days=days)
+            )
 
         from identity.resolver import normalise_phone
 
@@ -129,4 +138,6 @@ class Command(BaseCommand):
                 if status == ReferralStatus.UNREACHABLE:
                     for _ in range(2):
                         ContactAttempt.objects.create(referral=r, outcome=Outcome.NO_ANSWER, staff=nurse)
-        self.stdout.write(self.style.SUCCESS("seed_outreach: 2 camps, 8 referrals, 6 discharges with follow-ups."))
+        self.stdout.write(
+            self.style.SUCCESS("seed_outreach: 2 camps, 8 referrals, 6 discharges with follow-ups, 3 on the ward.")
+        )

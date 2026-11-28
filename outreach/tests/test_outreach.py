@@ -185,3 +185,59 @@ class CampReferralTest(OutreachFixture):
         self.assertContains(self.client.get(reverse("outreach:referral_detail", args=[r.pk])), "High BP")
         self.client.force_login(self.reception)
         self.assertNotContains(self.client.get(reverse("outreach:referral_detail", args=[r.pk])), "High BP")
+
+
+class DischargeButtonTest(OutreachFixture):
+    def setUp(self):
+        super().setUp()
+        self.adm = self.admit(diagnosis="Pneumonia")
+        self.url = reverse("outreach:discharge", args=[self.adm.pk])
+        self.eye = Clinic.objects.create(name="Eye Clinic", department=self.clinic.department)
+
+    def post(self, **extra):
+        data = {"due_in_days": "3", "next_clinic": self.eye.pk, "confirm": "on", **extra}
+        return self.client.post(self.url, data)
+
+    def test_nurse_discharges_and_follow_up_uses_their_choices(self):
+        self.client.force_login(self.nurse)
+        page = self.client.get(self.url)
+        self.assertContains(page, self.patient.gnh_id)
+        self.assertNotContains(page, "Pneumonia")  # no diagnosis needed to discharge
+        resp = self.post(next="/clinical/wards/")
+        self.assertEqual(resp.url, "/clinical/wards/")
+        self.adm.refresh_from_db()
+        self.assertIsNotNone(self.adm.discharged_at)
+        f = FollowUp.objects.get()
+        self.assertEqual((f.next_clinic, f.due_date), (self.eye, timezone.localdate() + timedelta(days=3)))
+        self.assertEqual(AuditLog.objects.get(action="outreach.follow_up_created").who, self.nurse)
+        self.assertEqual(AuditLog.objects.get(action="outreach.discharged").who, self.nurse)
+
+    def test_confirmation_required(self):
+        self.client.force_login(self.nurse)
+        self.post(confirm="")
+        self.adm.refresh_from_db()
+        self.assertIsNone(self.adm.discharged_at)
+
+    def test_second_discharge_changes_nothing(self):
+        self.client.force_login(self.nurse)
+        self.post()
+        first = Admission.objects.get().discharged_at
+        self.post()
+        self.assertEqual(Admission.objects.get().discharged_at, first)
+        self.assertEqual(FollowUp.objects.count(), 1)
+
+    def test_offsite_next_is_ignored(self):
+        self.client.force_login(self.nurse)
+        self.assertEqual(self.post(next="https://evil.example/").url, reverse("outreach:follow_ups"))
+
+    def test_reception_cannot_discharge(self):
+        self.client.force_login(self.reception)
+        self.assertEqual(self.client.get(self.url).status_code, 403)
+        self.assertEqual(self.post().status_code, 403)
+        page = self.client.get(reverse("outreach:follow_ups") + "?tab=ward").content.decode()
+        self.assertNotIn(self.url, page)
+        self.assertNotIn("On the ward", page)
+
+    def test_ward_tab_lists_patient_with_button(self):
+        self.client.force_login(self.doctor)
+        self.assertContains(self.client.get(reverse("outreach:follow_ups") + "?tab=ward"), self.url)

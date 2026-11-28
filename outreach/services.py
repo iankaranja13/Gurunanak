@@ -40,28 +40,77 @@ def max_attempts() -> int:
 # ---------------------------------------------------------------- discharge follow-up (problem 2)
 
 
-def _clinic_for_admission(admission) -> Clinic | None:
+def clinic_for_admission(admission) -> Clinic | None:
     """Next clinic = first clinic in the discharging ward's department."""
     return Clinic.objects.filter(department_id=admission.bed.ward.department_id).order_by("name").first()
 
 
+def default_follow_up_days() -> int:
+    return int(_setting("followup.due_days", DEFAULT_FOLLOW_UP_DAYS))
+
+
 @transaction.atomic
-def create_follow_up_for_admission(admission, *, user=None, due_in_days: int | None = None) -> FollowUp:
+def create_follow_up_for_admission(
+    admission, *, user=None, due_in_days: int | None = None, next_clinic: Clinic | None = None
+) -> FollowUp:
     """Create the follow-up task for a discharged admission. Idempotent: returns the existing one."""
     existing = admission.follow_ups.first()
     if existing is not None:
         return existing
-    days = due_in_days if due_in_days is not None else int(_setting("followup.due_days", DEFAULT_FOLLOW_UP_DAYS))
+    days = due_in_days if due_in_days is not None else default_follow_up_days()
     discharged = admission.discharged_at or timezone.now()
     follow_up = FollowUp.objects.create(
         admission=admission,
         patient=admission.patient,
         due_date=timezone.localdate(discharged) + timedelta(days=days),
-        next_clinic=_clinic_for_admission(admission),
+        next_clinic=next_clinic or clinic_for_admission(admission),
         doctor=admission.doctor,
     )
     log(user, "outreach.follow_up_created", obj=follow_up, admission=admission.pk, due=str(follow_up.due_date))
     return follow_up
+
+
+class AlreadyDischarged(Exception):
+    pass
+
+
+@transaction.atomic
+def discharge_admission(
+    admission, *, user, due_in_days: int | None = None, next_clinic: Clinic | None = None
+) -> FollowUp:
+    """Discharge a patient and create their follow-up call in one step.
+
+    The follow-up is created first (with the staff member's choices and name in the audit log);
+    the discharge signal then finds it already there and does nothing.
+    """
+    from clinical.models import Admission
+
+    admission = Admission.objects.select_for_update().select_related("bed__ward", "patient").get(pk=admission.pk)
+    if admission.discharged_at is not None:
+        raise AlreadyDischarged(f"Already discharged on {timezone.localtime(admission.discharged_at):%d %b %H:%M}")
+    admission.discharged_at = timezone.now()
+    follow_up = create_follow_up_for_admission(admission, user=user, due_in_days=due_in_days, next_clinic=next_clinic)
+    admission.save(update_fields=["discharged_at"])
+    log(
+        user,
+        "outreach.discharged",
+        obj=admission,
+        patient=admission.patient.gnh_id,
+        bed=admission.bed.label,
+        follow_up=follow_up.pk,
+    )
+    return follow_up
+
+
+def current_admissions() -> QuerySet:
+    """Patients still on a ward (no diagnosis needed or shown)."""
+    from clinical.models import Admission
+
+    return (
+        Admission.objects.filter(discharged_at__isnull=True)
+        .select_related("patient", "bed__ward", "doctor")
+        .order_by("bed__ward__name", "bed__label")
+    )
 
 
 def discharged_without_follow_up() -> QuerySet:

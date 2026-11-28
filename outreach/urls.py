@@ -14,4 +14,5 @@ urlpatterns = [
     path("referrals/<int:pk>/no-answer/", views.referral_no_answer, name="referral_no_answer"),
     path("follow-ups/", views.follow_ups, name="follow_ups"),
     path("follow-ups/<int:pk>/", views.follow_up_detail, name="follow_up_detail"),
+    path("admissions/<int:pk>/discharge/", views.discharge, name="discharge"),
 ]

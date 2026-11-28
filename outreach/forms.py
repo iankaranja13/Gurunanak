@@ -43,3 +43,15 @@ class FollowUpCallForm(StyledForm):
 
 class NoteForm(StyledForm):
     note = forms.CharField(required=False, widget=forms.Textarea(attrs={"rows": 2}))
+
+
+class DischargeForm(StyledForm):
+    next_clinic = forms.ModelChoiceField(
+        Clinic.objects.order_by("name"), required=False, label="Follow-up clinic", empty_label="Choose a clinic"
+    )
+    due_in_days = forms.IntegerField(min_value=1, max_value=90, label="Follow-up call in (days)")
+    confirm = forms.BooleanField(label="I confirm this is the right patient")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["confirm"].widget.attrs["class"] = "size-4 accent-brand"
