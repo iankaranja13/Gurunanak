@@ -1,0 +1,37 @@
+<tr id="req-{{ r.pk }}" class="border-t border-slate-100 align-top">
+  <td class="px-3 py-2">
+    <div class="font-medium">{{ r.medicine }}</div>
+    <div class="text-xs text-slate-500">{{ r.strength|default:"—" }} · {{ r.form|default:"—" }}</div>
+  </td>
+  <td class="px-3 py-2 text-xs text-slate-600 max-w-xs">{{ r.reason|default:"—"|truncatechars:160 }}</td>
+  <td class="px-3 py-2 text-xs">
+    {% if r.attachment %}<a href="{{ r.attachment.url }}" class="text-brand-azure hover:underline inline-flex items-center gap-1" target="_blank" rel="noopener"><i data-lucide="paperclip" class="size-3" aria-hidden="true"></i> Document</a>{% else %}<span class="text-slate-400">None</span>{% endif %}
+  </td>
+  <td class="px-3 py-2 text-xs">{{ r.requested_by }}<div class="text-slate-400">{{ r.created_at|date:"d M H:i" }}</div></td>
+  <td class="px-3 py-2">
+    {% include "pharmacy/_status.html" %}
+    {% if r.status == 'returned' and r.return_reason %}<div class="text-xs text-slate-600 mt-1">“{{ r.return_reason }}”</div>{% endif %}
+    {% if r.reviewed_by %}<div class="text-xs text-slate-400 mt-0.5">by {{ r.reviewed_by }}</div>{% endif %}
+  </td>
+  <td class="px-3 py-2 min-w-56">
+    {% if reviewer and r.status == 'submitted' %}
+      <div x-data="{ returning: false }">
+        <form hx-post="{% url 'pharmacy:decide' r.pk %}" hx-target="#req-{{ r.pk }}" hx-swap="outerHTML" method="post" action="{% url 'pharmacy:decide' r.pk %}" class="space-y-2">
+          {% csrf_token %}
+          <div class="flex gap-2" x-show="!returning">
+            <button name="decision" value="approve" class="rounded-lg bg-brand px-3 py-1 text-white text-xs">Approve</button>
+            <button type="button" @click="returning = true" class="rounded-lg border border-slate-300 px-3 py-1 text-xs">Return…</button>
+          </div>
+          <div x-show="returning" style="display: none" class="space-y-2">
+            <label class="block text-xs text-slate-600" for="reason-{{ r.pk }}">Reason (required, shown to the requester)</label>
+            <textarea id="reason-{{ r.pk }}" name="reason" rows="2" class="w-full rounded-lg border border-slate-300 px-2 py-1 text-xs" :required="returning"></textarea>
+            <div class="flex gap-2">
+              <button name="decision" value="return" class="rounded-lg bg-amber-500 px-3 py-1 text-white text-xs">Return with reason</button>
+              <button type="button" @click="returning = false" class="text-xs text-slate-500">Cancel</button>
+            </div>
+          </div>
+        </form>
+      </div>
+    {% endif %}
+  </td>
+</tr>

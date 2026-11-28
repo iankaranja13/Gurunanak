@@ -1,0 +1,94 @@
+{% include "partials/messages.html" %}
+<div class="flex items-start justify-between gap-2 mb-3">
+  <div>
+    <h2 class="text-lg font-semibold">{{ shift.ward.name }}</h2>
+    <p class="text-slate-500">{{ shift.start|date:"l d M, H:i" }} – {{ shift.end|date:"H:i" }}</p>
+  </div>
+  {% if shift.status == "uncovered" %}
+    <span class="rounded-full bg-red-100 text-red-800 border border-red-200 px-2 py-0.5 text-xs font-semibold">Uncovered</span>
+  {% else %}
+    <span class="rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 px-2 py-0.5 text-xs font-semibold">Covered</span>
+  {% endif %}
+</div>
+
+{% if shift.staff %}
+  <p class="mb-3">On shift: <strong>{{ shift.staff.name }}</strong>{% if shift.is_extra %} <span class="text-slate-500">(cover)</span>{% endif %}</p>
+{% endif %}
+
+{% if can_sick_call %}
+  <form hx-post="{% url 'staffing:sick_call' shift.pk %}" hx-target="#shift-panel" method="post" action="{% url 'staffing:sick_call' shift.pk %}"
+        hx-confirm="Record a sick call for {{ shift.staff.name }}? The shift becomes uncovered." class="mb-4">
+    {% csrf_token %}
+    <button class="inline-flex items-center gap-2 rounded-lg border border-red-300 bg-white px-3 py-1.5 text-red-700 hover:bg-red-50">
+      <i data-lucide="thermometer" class="size-4" aria-hidden="true"></i> Record sick call
+    </button>
+  </form>
+{% endif %}
+
+{% if offers %}
+  <h3 class="font-semibold mb-1">Offers</h3>
+  <ol class="mb-4 space-y-1">
+    {% for o in offers %}
+      <li class="flex items-center justify-between gap-2 rounded-lg border border-slate-200 px-2 py-1">
+        <span>#{{ o.rank }} {{ o.staff.name }}</span>
+        <span class="text-xs rounded-full px-2 py-0.5
+          {% if o.status == 'accepted' %}bg-emerald-50 text-emerald-800{% elif o.status == 'pending' %}bg-brand/10 text-brand{% else %}bg-slate-100 text-slate-600{% endif %}">{{ o.get_status_display }}</span>
+      </li>
+    {% endfor %}
+  </ol>
+{% endif %}
+
+{% if pending %}
+  <div class="mb-4 rounded-lg border border-brand/30 bg-brand/5 p-3">
+    <p class="mb-2">Waiting for <strong>{{ pending.staff.name }}</strong> to reply.</p>
+    {% if can_respond %}
+      <form hx-post="{% url 'staffing:respond_offer' pending.pk %}" hx-target="#shift-panel" method="post" action="{% url 'staffing:respond_offer' pending.pk %}" class="flex gap-2">
+        {% csrf_token %}
+        <button name="answer" value="accept" class="rounded-lg bg-brand px-3 py-1.5 text-white">Accepted</button>
+        <button name="answer" value="decline" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5">Declined</button>
+      </form>
+      {% if manager %}<p class="mt-1 text-xs text-slate-500">Record their answer (e.g. by phone). Declined offers move to the next person automatically.</p>{% endif %}
+    {% endif %}
+  </div>
+{% endif %}
+
+{% if manager and shift.status == "uncovered" %}
+  <div class="flex items-center justify-between mb-2">
+    <h3 class="font-semibold">Ranked cover list</h3>
+    {% if not pending and next_candidate %}
+      <form hx-post="{% url 'staffing:offer_next' shift.pk %}" hx-target="#shift-panel" method="post" action="{% url 'staffing:offer_next' shift.pk %}">
+        {% csrf_token %}
+        <button class="inline-flex items-center gap-1 rounded-lg bg-brand px-3 py-1.5 text-white">
+          <i data-lucide="send" class="size-4" aria-hidden="true"></i> Offer to #{{ next_candidate.rank }} {{ next_candidate.staff_name }}
+        </button>
+      </form>
+    {% endif %}
+  </div>
+  {% if ranked %}
+    <ol class="space-y-2 mb-3">
+      {% for c in ranked %}
+        <li class="rounded-lg border px-3 py-2 {% if c.staff_id in asked %}border-slate-200 bg-slate-50 opacity-70{% else %}border-slate-200{% endif %}">
+          <div class="flex items-center justify-between">
+            <span class="font-medium">#{{ c.rank }} {{ c.staff_name }}</span>
+            <span class="text-xs text-slate-500 tabular-nums">score {{ c.score }}</span>
+          </div>
+          <div class="text-xs text-slate-600 mt-0.5"><span class="text-slate-400">Why ranked here:</span> {{ c.reasons|join:", " }}</div>
+        </li>
+      {% endfor %}
+    </ol>
+  {% else %}
+    <div class="mb-3">{% include "partials/please_verify.html" with text="Nobody meets the cover rules for this shift" %}</div>
+  {% endif %}
+
+  <div x-data="{ open: false }">
+    <button type="button" @click="open = !open" class="text-xs text-brand-azure hover:underline" :aria-expanded="open">
+      <span x-text="open ? 'Hide' : 'Show'">Show</span> not eligible ({{ excluded|length }})
+    </button>
+    <ul x-show="open" style="display: none" class="mt-2 space-y-1 text-xs">
+      {% for e in excluded %}
+        <li class="rounded border border-slate-100 px-2 py-1"><span class="font-medium">{{ e.staff_name }}</span>: <span class="text-slate-600">{{ e.reasons|join:"; " }}</span></li>
+      {% endfor %}
+      {% if other_role_count %}<li class="text-slate-400">{{ other_role_count }} staff in other roles not shown.</li>{% endif %}
+    </ul>
+  </div>
+{% endif %}

@@ -1,0 +1,12 @@
+{# HTMX fragment: live sorting preview. Saves nothing. #}
+<div class="space-y-3">
+  {% for s in sections %}
+    <div class="rounded-lg border {% if s.missing %}border-dashed border-amber-300 bg-amber-50/40{% else %}border-slate-200 bg-white{% endif %} px-3 py-2">
+      <div class="flex items-center justify-between">
+        <h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ s.label }}</h3>
+        {% if s.missing %}<span class="text-xs text-amber-800">Missing — not in your notes</span>{% endif %}
+      </div>
+      {% if s.text %}<p class="mt-1 whitespace-pre-line text-sm">{{ s.text }}</p>{% endif %}
+    </div>
+  {% endfor %}
+</div>

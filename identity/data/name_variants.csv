@@ -1,7 +1,22 @@
 canonical,variant,note
-mohammed,mohamed,
-mohammed,muhammad,
-otieno,otiyeno,
-wanjiru,wanjiro,
+# Owner: Delton. One row per spelling variant: the resolver treats canonical and variant as the same name.
+# Lower case, no punctuation. Have someone who knows the names check every row before relying on it.
 # Achieng and Akinyi are DIFFERENT names. Never list them as variants.
-# Owner: Delton. Have someone who knows the names check this file.
+# Likewise never pair different names that only sound close (Atieno/Achieng, Wanjiru/Wanjiku, Njeri/Njoki).
+mohammed,mohamed,Arabic transliteration
+mohammed,muhammad,Arabic transliteration
+mohammed,mohamad,Arabic transliteration
+mohammed,mohammad,Arabic transliteration
+mohammed,muhammed,Arabic transliteration
+ahmed,ahmad,Arabic transliteration
+abdullahi,abdulahi,dropped double letter
+hussein,husein,dropped double letter
+otieno,otiyeno,spelling as heard
+odhiambo,odiambo,dropped h
+wanjiru,wanjiro,spelling as heard
+catherine,katherine,English spelling
+catherine,catheline,common Kenyan spelling
+elizabeth,elisabeth,English spelling
+stephen,steven,English spelling
+geoffrey,jeffrey,English spelling
+philip,phillip,English spelling
