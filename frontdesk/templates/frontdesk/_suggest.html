@@ -1,0 +1,9 @@
+{% if match %}
+<p class="flex items-center gap-1 text-sm text-emerald-700">
+  <i data-lucide="sparkles" class="size-4" aria-hidden="true"></i>
+  Suggested clinic: <strong>{{ match.clinic_name }}</strong>
+  <span class="text-xs text-slate-500">(matched "{{ match.matched_keyword }}", {% if match.language == "sw" %}Kiswahili{% else %}English{% endif %})</span>
+</p>
+{% else %}
+<p class="text-sm text-slate-500">No clinic matched yet. You can choose one on the next screen.</p>
+{% endif %}
