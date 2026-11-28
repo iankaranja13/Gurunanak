@@ -1,0 +1,184 @@
+{% extends "base.html" %}
+{% block title %}Chart · {{ chart.patient.full_name }}{% endblock %}
+{% block content %}
+{% with p=chart.patient %}
+<div class="max-w-[1400px] mx-auto">
+  <a href="{% url 'clinical:chart_search' %}" class="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-brand mb-3">
+    <i data-lucide="arrow-left" class="size-4" aria-hidden="true"></i>Find another patient
+  </a>
+
+  {# ------------------------------------------------------------ identity #}
+  <section aria-labelledby="patient-name" class="rounded-2xl bg-white border border-slate-200 shadow-sm overflow-hidden mb-5">
+    <div class="h-1.5 bg-gradient-to-r from-brand via-brand-azure to-brand-gold" aria-hidden="true"></div>
+    <div class="p-5 sm:p-6 flex flex-wrap items-start gap-5">
+      <div class="grid place-items-center size-16 rounded-2xl bg-brand text-white text-2xl font-bold shrink-0" aria-hidden="true">{{ p.first_name|slice:":1" }}{{ p.last_name|slice:":1" }}</div>
+      <div class="flex-1 min-w-[16rem]">
+        <p class="text-xs font-semibold uppercase tracking-widest text-brand">Patient chart</p>
+        <h1 id="patient-name" class="text-3xl font-bold tracking-tight">{{ p.full_name }}</h1>
+        <dl class="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-x-6 gap-y-2 text-sm">
+          <div><dt class="text-xs text-slate-500">Patient ID</dt><dd class="font-mono font-semibold">{{ p.gnh_id }}</dd></div>
+          <div><dt class="text-xs text-slate-500">Age · sex</dt><dd class="font-semibold">{{ chart.age }} · {{ p.get_sex_display }}</dd></div>
+          <div><dt class="text-xs text-slate-500">Date of birth</dt><dd class="font-semibold">{% if p.date_of_birth %}{{ p.date_of_birth|date:"j M Y" }}{% if p.dob_is_estimated %} <span class="text-amber-700 font-normal">(estimated)</span>{% endif %}{% else %}Not recorded{% endif %}</dd></div>
+          <div><dt class="text-xs text-slate-500">Phone</dt><dd class="font-semibold font-mono">{{ p.phone|default:"Not recorded" }}</dd></div>
+        </dl>
+      </div>
+      {% if chart.current_admission %}
+        {% with a=chart.current_admission %}
+        <a href="{% url 'clinical:ward_board' %}?ward={{ a.bed.ward_id }}#bed-{{ a.bed.label }}" class="rounded-xl bg-brand/5 border border-brand/20 px-4 py-3 text-sm hover:border-brand">
+          <div class="text-xs font-semibold uppercase tracking-wide text-brand flex items-center gap-1"><i data-lucide="bed-double" class="size-3.5" aria-hidden="true"></i>Currently admitted</div>
+          <div class="font-semibold mt-0.5">{{ a.bed.ward.name }} · Bed {{ a.bed.label }}</div>
+          <div class="text-slate-600">{{ a.doctor }}</div>
+        </a>
+        {% endwith %}
+      {% endif %}
+    </div>
+
+    {# linked records indicator #}
+    <div class="border-t border-slate-100 bg-slate-50/70 px-5 sm:px-6 py-3 flex flex-wrap items-center gap-2 text-sm">
+      {% if chart.records|length > 1 %}
+        <span class="inline-flex items-center gap-1.5 font-medium text-brand"><i data-lucide="link-2" class="size-4" aria-hidden="true"></i>This chart combines {{ chart.records|length }} linked records:</span>
+      {% else %}
+        <span class="inline-flex items-center gap-1.5 text-slate-600"><i data-lucide="file" class="size-4" aria-hidden="true"></i>Single record, no linked records</span>
+      {% endif %}
+      {% for r in chart.records %}
+        <a href="{% url 'clinical:chart_detail' r.gnh_id %}" class="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-xs {% if r.is_primary %}bg-brand text-white border-brand{% else %}bg-white border-slate-300 text-slate-700 hover:border-brand{% endif %}" title="{{ r.name }}">
+          {{ r.gnh_id }}{% if r.is_primary %} · viewing{% endif %}
+        </a>
+      {% endfor %}
+      {% if chart.records|length > 1 %}<span class="text-xs text-slate-500">Records are linked, never merged. Each line below shows the record it came from.</span>{% endif %}
+    </div>
+  </section>
+
+  {# ------------------------------------------------------------ open items #}
+  {% if chart.open_items %}
+  <section aria-labelledby="open-items-title" class="mb-5 rounded-2xl border-2 border-amber-300 bg-amber-50 p-4 sm:p-5">
+    <h2 id="open-items-title" class="flex items-center gap-2 font-semibold text-amber-950">
+      <i data-lucide="clipboard-list" class="size-5" aria-hidden="true"></i>Open items <span class="rounded-full bg-amber-200 px-2 text-xs k-tabular">{{ chart.open_items|length }}</span>
+    </h2>
+    <p class="text-xs text-amber-900/80 mb-3">Listed from the source records. Nothing here is resolved automatically.</p>
+    <ul class="flex flex-col gap-2">
+      {% for item in chart.open_items %}
+        <li class="flex flex-wrap items-center gap-2">
+          {% include "partials/please_verify.html" with text=item.text %}
+          {% if item.source %}
+            <a href="#{{ item.anchor }}" class="text-xs text-amber-900 underline underline-offset-2 hover:text-brand">{{ item.source.label }}</a>
+          {% else %}
+            <a href="{% url 'identity:review_queue' %}" class="text-xs text-amber-900 underline underline-offset-2 hover:text-brand">Review queue</a>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  <div class="grid gap-6 lg:grid-cols-[1fr_320px]">
+    {# ---------------------------------------------------------- timeline #}
+    <section aria-labelledby="timeline-title">
+      <div class="flex items-center justify-between mb-3">
+        <h2 id="timeline-title" class="text-sm font-semibold uppercase tracking-wide text-slate-500">Timeline · newest first</h2>
+        <span class="text-xs text-slate-500">{{ chart.timeline|length }} entries</span>
+      </div>
+      {% if chart.timeline %}
+      <ol class="relative">
+        {% for e in chart.timeline %}
+          {% ifchanged %}
+            <li class="sticky top-0 z-10 -mx-1 px-1 py-2 bg-slate-50/95 backdrop-blur">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-600">{{ e.when|date:"l j F Y" }}</h3>
+            </li>
+          {% endifchanged %}
+          <li id="{{ e.anchor }}" class="relative pl-12 pb-4 scroll-mt-16">
+            <span class="absolute left-[19px] top-10 bottom-0 w-px bg-slate-200" aria-hidden="true"></span>
+            <span class="absolute left-0 top-1 grid place-items-center size-10 rounded-full border-2 bg-white
+              {% if e.status_tone == 'warning' %}border-amber-400 text-amber-700{% elif e.status_tone == 'success' %}border-emerald-400 text-emerald-700{% elif e.status_tone == 'info' %}border-brand-azure text-brand{% else %}border-slate-300 text-slate-500{% endif %}" aria-hidden="true">
+              <i data-lucide="{{ e.icon }}" class="size-4"></i>
+            </span>
+            <article class="rounded-2xl bg-white border {% if e.open_items %}border-amber-300{% else %}border-slate-200{% endif %} p-4 shadow-sm target:ring-2 target:ring-brand-azure">
+              <header class="flex flex-wrap items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <h4 class="font-semibold text-slate-900 leading-snug">{{ e.title }}</h4>
+                  {% if e.term and e.term.show_original %}
+                    <p class="text-xs text-slate-500">as ordered: <span class="font-mono">“{{ e.term.original }}”</span>{% if not e.term.is_matched %} · not in catalogue{% endif %}</p>
+                  {% endif %}
+                  <p class="text-sm text-slate-600">{{ e.subtitle }} · <time datetime="{{ e.when|date:'c' }}">{{ e.when|date:"H:i" }}</time></p>
+                </div>
+                <span class="shrink-0 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold border
+                  {% if e.status_tone == 'warning' %}bg-amber-50 border-amber-300 text-amber-900{% elif e.status_tone == 'success' %}bg-emerald-50 border-emerald-200 text-emerald-800{% elif e.status_tone == 'info' %}bg-blue-50 border-blue-200 text-blue-800{% else %}bg-slate-50 border-slate-200 text-slate-700{% endif %}">
+                  {% if e.status_tone == 'warning' %}<i data-lucide="clock-alert" class="size-3" aria-hidden="true"></i>{% elif e.status_tone == 'success' %}<i data-lucide="check" class="size-3" aria-hidden="true"></i>{% endif %}{{ e.status }}
+                </span>
+              </header>
+
+              {% if e.body %}
+                <p class="mt-2 text-sm text-slate-800 whitespace-pre-line {% if e.kind == 'lab_result' %}rounded-lg bg-slate-50 px-3 py-2 font-mono text-[13px]{% endif %}">{% if e.kind == 'admission' %}<span class="text-slate-500">Diagnosis: </span>{% endif %}{{ e.body }}</p>
+              {% endif %}
+              {% if e.sections %}
+                <dl class="mt-2 grid gap-1.5 text-sm">
+                  {% for name, text in e.sections %}
+                    <div class="grid sm:grid-cols-[110px_1fr] gap-x-2"><dt class="text-xs font-semibold uppercase tracking-wide text-slate-500 pt-0.5">{{ name }}</dt><dd>{{ text }}</dd></div>
+                  {% endfor %}
+                </dl>
+              {% endif %}
+              {% if e.open_items %}
+                <div class="mt-2 flex flex-wrap gap-2">{% for item in e.open_items %}{% include "partials/please_verify.html" with text=item.text %}{% endfor %}</div>
+              {% endif %}
+
+              <footer class="mt-3 pt-3 border-t border-slate-100 flex flex-wrap items-center gap-2 text-xs">
+                <span class="text-slate-500">Source</span>
+                <a href="{{ e.source.url }}" class="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 font-medium text-slate-800 hover:bg-brand hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-azure">
+                  <i data-lucide="file-search" class="size-3" aria-hidden="true"></i>{{ e.source.label }}
+                </a>
+                {% for extra in e.extra_sources %}
+                  <a href="{{ extra.url }}" class="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-slate-700 hover:bg-brand hover:text-white">{{ extra.label }}</a>
+                {% endfor %}
+                {% if chart.records|length > 1 %}
+                  <span class="inline-flex items-center gap-1 rounded-md border border-brand/20 bg-brand/5 px-2 py-0.5 font-mono text-brand" title="Linked record this line came from">
+                    <i data-lucide="link-2" class="size-3" aria-hidden="true"></i>{{ e.source.record_gnh_id }}
+                  </span>
+                {% endif %}
+              </footer>
+            </article>
+          </li>
+        {% endfor %}
+      </ol>
+      {% else %}
+        <p class="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-sm text-slate-500">No admissions, visits, notes or lab orders recorded for this person yet.</p>
+      {% endif %}
+    </section>
+
+    {# ---------------------------------------------------------- side panels #}
+    <aside class="space-y-4">
+      <section class="rounded-2xl bg-white border border-slate-200 p-5 shadow-sm" aria-labelledby="tests-title">
+        <h2 id="tests-title" class="flex items-center gap-2 font-semibold"><i data-lucide="flask-conical" class="size-4 text-brand" aria-hidden="true"></i>Tests</h2>
+        <p class="text-xs text-slate-500 mb-3">Standard names. The name as typed is shown underneath.</p>
+        {% if chart.tests %}
+          <ul class="space-y-2.5">
+            {% for t in chart.tests %}
+              <li class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="font-medium">{{ t.standard_name }}</div>
+                  <div class="text-xs text-slate-500">as {% for o in t.originals %}<span class="font-mono">{{ o }}</span>{% if not forloop.last %}, {% endif %}{% endfor %}</div>
+                </div>
+                <span class="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold k-tabular" title="{{ t.count }} order{{ t.count|pluralize }}">×{{ t.count }}</span>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="text-sm text-slate-500">No lab orders.</p>
+        {% endif %}
+      </section>
+
+      <section class="rounded-2xl bg-white border border-slate-200 p-5 shadow-sm" aria-labelledby="sources-title">
+        <h2 id="sources-title" class="flex items-center gap-2 font-semibold"><i data-lucide="database" class="size-4 text-brand" aria-hidden="true"></i>What this chart includes</h2>
+        <dl class="mt-3 grid grid-cols-2 gap-2 text-sm k-tabular">
+          <div class="rounded-lg bg-slate-50 px-3 py-2"><dt class="text-xs text-slate-500">Admissions</dt><dd class="font-semibold">{{ chart.counts.admissions }}</dd></div>
+          <div class="rounded-lg bg-slate-50 px-3 py-2"><dt class="text-xs text-slate-500">Visits</dt><dd class="font-semibold">{{ chart.counts.visits }}</dd></div>
+          <div class="rounded-lg bg-slate-50 px-3 py-2"><dt class="text-xs text-slate-500">Lab orders</dt><dd class="font-semibold">{{ chart.counts.lab_orders }}</dd></div>
+          <div class="rounded-lg bg-slate-50 px-3 py-2"><dt class="text-xs text-slate-500">Open items</dt><dd class="font-semibold">{{ chart.counts.open_items }}</dd></div>
+        </dl>
+        <p class="mt-3 text-xs text-slate-500 flex gap-1.5"><i data-lucide="pill" class="size-3.5 shrink-0 mt-0.5" aria-hidden="true"></i>Medicines given to patients are not recorded in Kamilisha yet, so none are shown here.</p>
+      </section>
+    </aside>
+  </div>
+</div>
+{% endwith %}
+{% endblock %}
+{% block head %}<style>.k-tabular { font-variant-numeric: tabular-nums; }</style>{% endblock %}
