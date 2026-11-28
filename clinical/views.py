@@ -2,7 +2,17 @@
 
 from clinical.views_chart import chart_detail, chart_search, chart_source  # Mike
 from clinical.views_lab import lab_status  # Nelson
-from clinical.views_notes import visit_notes  # Delton
+from clinical.views_notes import note_edit, note_preview, note_start, visit_notes  # Delton
 from clinical.views_ward import ward_board  # Mike
 
-__all__ = ["ward_board", "chart_search", "chart_detail", "chart_source", "lab_status", "visit_notes"]
+__all__ = [
+    "ward_board",
+    "chart_search",
+    "chart_detail",
+    "chart_source",
+    "lab_status",
+    "visit_notes",
+    "note_start",
+    "note_preview",
+    "note_edit",
+]

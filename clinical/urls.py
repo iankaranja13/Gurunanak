@@ -11,4 +11,7 @@ urlpatterns = [
     path("chart/<str:gnh_id>/", views.chart_detail, name="chart_detail"),
     path("lab-status/", views.lab_status, name="lab_status"),
     path("notes/", views.visit_notes, name="visit_notes"),
+    path("notes/visit/<int:visit_id>/", views.note_start, name="note_start"),
+    path("notes/preview/", views.note_preview, name="note_preview"),
+    path("notes/<int:note_id>/", views.note_edit, name="note_edit"),
 ]
