@@ -101,10 +101,9 @@ network, and the demo uses synthetic people only.
 ## Demo moment
 1. Log in as `reception`, open **Register patient**.
 2. Type `Mary W.` / `Kamau` and the phone in a different format from the stored one.
-   The seed stores her phone as `0722 431 908`; type it as `+254 722-431-908`.
-3. Before anything is saved, the panel shows: **"Mary Wanjiru Kamau may already exist as GNH-2026-0097, 100% · same
-   name, middle initial matches, same phone, same sex"** (phone shown only as …908) with *Open existing record* /
+   `make reset` prints Mary's ID and stored phone (e.g. `0712345678`); type it as `+254 712-345-678`.
+3. Before anything is saved, the panel shows: **"Mary Wanjiru Kamau may already exist as GNH-2026-0097 (ID printed by the seed), 100% · same
+   name, middle initial matches, same phone, same sex"** (phone shown only as its last 3 digits) with *Open existing record* /
    *please verify*.
 4. Press *Register as new patient*: it is refused until you tick "this is a different person" and give a reason;
    either choice lands in the audit log.
-(After `make reset`, the seed prints Mary's ID and phone. They stay the same because the seed is deterministic.)
