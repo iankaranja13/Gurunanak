@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Ward board{% if board %} · {{ board.ward.name }}{% endif %}{% endblock %}
+{% block head %}
+<style>
+  /* Pattern + colour, so the alert never relies on colour alone (colour-blind safe). */
+  .k-stripes-red { background-image: repeating-linear-gradient(135deg, #b91c1c 0 12px, #991b1b 12px 24px); }
+  .k-stripes-amber { background-image: repeating-linear-gradient(135deg, #fef3c7 0 10px, #fde68a 10px 20px); }
+  .k-tabular { font-variant-numeric: tabular-nums; }
+  @media (prefers-reduced-motion: no-preference) {
+    .k-pulse { animation: k-pulse 2.4s ease-in-out infinite; }
+    @keyframes k-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, .45); } 50% { box-shadow: 0 0 0 6px rgba(220, 38, 38, 0); } }
+  }
+</style>
+{% endblock %}
+{% block content %}
+<div id="ward-board" class="max-w-[1600px] mx-auto">
+  {% include "clinical/_ward_board.html" %}
+</div>
+{% endblock %}
