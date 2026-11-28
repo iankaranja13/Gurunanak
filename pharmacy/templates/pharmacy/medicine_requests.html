@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Medicine requests{% endblock %}
+{% block content %}
+<div class="mb-4">
+  <h1 class="text-2xl font-semibold">Medicine requests</h1>
+  <p class="text-slate-500 text-sm">Requests to add a medicine to the approved list. The form shows what is missing before it goes to the pharmacy, so fewer requests come back.</p>
+</div>
+
+{% if reviewer %}
+  <section class="mb-8" aria-labelledby="queue-title">
+    <h2 id="queue-title" class="font-semibold mb-2 flex items-center gap-2"><i data-lucide="inbox" class="size-4" aria-hidden="true"></i> Pharmacy queue <span class="rounded-full bg-brand/10 text-brand px-2 text-xs">{{ waiting }} waiting</span></h2>
+    <nav class="flex gap-4 border-b border-slate-200 mb-3 text-sm" aria-label="Queue tabs">
+      {% for key, label in tabs.items %}
+        <a href="?tab={{ key }}" class="-mb-px border-b-2 px-1 pb-2 {% if tab == key %}border-brand text-brand font-medium{% else %}border-transparent text-slate-500 hover:text-slate-800{% endif %}" {% if tab == key %}aria-current="page"{% endif %}>{{ label }}</a>
+      {% endfor %}
+    </nav>
+    <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+      <table class="w-full text-sm">
+        <thead class="bg-slate-50 text-left text-slate-500">
+          <tr><th class="px-3 py-2">Medicine</th><th class="px-3 py-2">Reason</th><th class="px-3 py-2">Attachment</th><th class="px-3 py-2">Requested by</th><th class="px-3 py-2">Status</th><th class="px-3 py-2"><span class="sr-only">Actions</span></th></tr>
+        </thead>
+        <tbody>
+          {% for r in queue %}
+            {% include "pharmacy/_queue_row.html" %}
+          {% empty %}
+            <tr><td colspan="6" class="px-3 py-6 text-center text-slate-500">Nothing here.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+{% endif %}
+
+{% if requester %}
+  <div class="grid gap-6 xl:grid-cols-[24rem_1fr]">
+    <section class="rounded-xl border border-slate-200 bg-white p-4" aria-labelledby="new-req">
+      <h2 id="new-req" class="font-semibold mb-3">New request</h2>
+      {% include "pharmacy/_request_form.html" %}
+    </section>
+
+    <section class="min-w-0" aria-labelledby="mine-title">
+      <h2 id="mine-title" class="font-semibold mb-2">My requests</h2>
+      <div class="space-y-2">
+        {% for r in mine %}
+          <div class="rounded-xl border border-slate-200 bg-white p-3 text-sm">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div><span class="font-medium">{{ r.medicine }}</span> <span class="text-slate-500">{{ r.strength }} {{ r.form }}</span></div>
+              <div class="flex items-center gap-2">
+                {% include "pharmacy/_status.html" %}
+                {% if r.status == 'draft' or r.status == 'returned' %}
+                  <a href="{% url 'pharmacy:edit' r.pk %}" class="rounded-lg border border-slate-300 px-2 py-0.5 text-xs hover:bg-slate-50">{% if r.status == 'returned' %}Fix and resubmit{% else %}Continue{% endif %}</a>
+                {% endif %}
+              </div>
+            </div>
+            {% if r.status == 'returned' and r.return_reason %}
+              <p class="mt-2 text-xs rounded-lg bg-amber-50 border border-amber-200 px-2 py-1 text-amber-900"><strong>Pharmacy:</strong> {{ r.return_reason }}</p>
+            {% endif %}
+            {% if r.missing_fields and r.status != 'approved' %}
+              <ul class="mt-2 text-xs text-slate-600 list-disc pl-5">{% for fix in r.missing_fields %}<li>{{ fix }}</li>{% endfor %}</ul>
+            {% endif %}
+          </div>
+        {% empty %}
+          <p class="text-sm text-slate-500">You have not made any requests yet.</p>
+        {% endfor %}
+      </div>
+    </section>
+  </div>
+{% endif %}
+{% endblock %}
