@@ -107,6 +107,20 @@ class NameMatchTest(SimpleTestCase):
         self.assertNotEqual(r.band, Band.LIKELY)
         self.assertNotIn("married", r.summary)
 
+    def test_names_that_only_sound_close_are_not_the_same(self):
+        dob = {"date_of_birth": "1990-05-06", "sex": "F"}
+        for x, y in (("Wanjiru", "Wanjiku"), ("Njeri", "Njoki"), ("Atieno", "Achieng")):
+            r = s({"name": f"Grace {x}", **dob}, {"name": f"Grace {y}", **dob})
+            self.assertNotEqual(r.band, Band.LIKELY, (x, y))
+            self.assertIn("are different names", r.reasons["name"].note)
+        # Erick vs Patrick (Jaro-Winkler ~0.76) is not a spelling slip and must not say "same name".
+        r = s(
+            {"name": "Erick Ochieng", "date_of_birth": "1992", "sex": "M"},
+            {"name": "Patrick Ochieng", "date_of_birth": "2006", "sex": "M"},
+        )
+        self.assertEqual(r.band, Band.DIFFERENT)
+        self.assertNotIn("same name", r.summary)
+
     def test_married_name_change_reduced_never_full(self):
         r = s(
             {"name": "Jane Wambui", "date_of_birth": "1988-02-03", "phone": "0700111222", "sex": "F"},

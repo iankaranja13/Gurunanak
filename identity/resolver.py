@@ -58,8 +58,9 @@ ASSUMPTIONS: dict[str, Any] = {
     "shared_phone_max": 5,
     # Name similarity below this earns no name points.
     "name_min_similarity": 0.6,
-    # Name tokens less similar than this earn nothing (Jaro-Winkler gives ~0.5 even to unrelated names).
-    "token_partial_floor": 0.75,
+    # Name tokens less similar than this earn nothing. Jaro-Winkler gives ~0.5 to unrelated names and ~0.77 to
+    # different names like Erick/Patrick or Atieno/Achieng, so only near-identical spellings count.
+    "token_partial_floor": 0.85,
     # Two name tokens at or above this similarity are "the same name".
     "token_match": 0.85,
     # Possible married-name change: share of name points (never full credit).
@@ -76,7 +77,11 @@ HONORIFICS = frozenset(
 
 # Pairs that look alike but are DIFFERENT names. Never treated as variants or spelling slips.
 # Extend via name_variants.csv rows with note "distinct".
-DISTINCT_NAMES: frozenset[frozenset[str]] = frozenset({frozenset({"achieng", "akinyi"})})
+# Source: identity/data/name_variants.csv header (Delton): "never pair different names that only sound close".
+DISTINCT_NAMES: frozenset[frozenset[str]] = frozenset(
+    frozenset(pair)
+    for pair in (("achieng", "akinyi"), ("atieno", "achieng"), ("wanjiru", "wanjiku"), ("njeri", "njoki"))
+)
 
 VARIANTS_FILE = Path(__file__).resolve().parent / "data" / "name_variants.csv"
 
@@ -369,17 +374,18 @@ def _compare_names(a: _NameParts, b: _NameParts) -> tuple[float, list[str]]:
             notes.append("middle initial matches")
 
     _, distinct = _load_variants()
-    if any(frozenset({x, y}) in distinct for x in a.all for y in b.all):
-        notes.append("different names that look alike (e.g. Achieng / Akinyi)")
-    if sim >= 0.999 and not notes:
-        notes.insert(0, "same name")
-    elif sim >= match:
+    clash = next((sorted((x, y)) for x in a.all for y in b.all if frozenset({x, y}) in distinct), None)
+    if clash:
+        notes.append(f"{clash[0].title()} and {clash[1].title()} are different names")
+    if sim >= match:
         if "variant" in kinds:
             notes.insert(0, "name spelling variant")
         elif "similar" in kinds:
             notes.insert(0, "similar name spelling")
-        elif "same" in kinds or "initial" in kinds:
+        elif kinds <= {"same", "initial"}:
             notes.insert(0, "same name")
+        else:
+            notes.insert(0, "names partly match")
     elif sim >= ASSUMPTIONS["name_min_similarity"]:
         notes.insert(0, "names partly match")
     else:
@@ -505,7 +511,7 @@ def score_pair(
             bool(na.first and nb.first) and _token_similarity(na.first[0], nb.first[0])[0] >= ASSUMPTIONS["token_match"]
         )
         last_differs = bool(na.last and nb.last) and _token_similarity(na.last[-1], nb.last[-1])[0] < 0.7
-        distinct_names = any("look alike" in n for n in name_notes)
+        distinct_names = any("are different names" in n for n in name_notes)
         if (
             first_same
             and last_differs
