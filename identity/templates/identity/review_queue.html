@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}Review queue{% endblock %}
+{% block content %}
+<div class="flex flex-wrap items-end justify-between gap-4 mb-4">
+  <div>
+    <h1 class="text-2xl font-semibold">Review queue</h1>
+    <p class="text-slate-500 text-sm">Records that may belong to the same person. You decide: nothing is merged or deleted, and every decision can be undone.</p>
+  </div>
+  <div class="flex gap-1 text-sm" role="group" aria-label="Band filter">
+    <a href="?tab={{ tab }}" class="rounded-lg border px-3 py-1.5 {% if not band %}bg-brand text-white border-brand{% else %}bg-white border-slate-200{% endif %}">All bands</a>
+    <a href="?tab={{ tab }}&band=likely" class="rounded-lg border px-3 py-1.5 {% if band == 'likely' %}bg-brand text-white border-brand{% else %}bg-white border-slate-200{% endif %}">Likely same person</a>
+    <a href="?tab={{ tab }}&band=review" class="rounded-lg border px-3 py-1.5 {% if band == 'review' %}bg-brand text-white border-brand{% else %}bg-white border-slate-200{% endif %}">Needs review</a>
+  </div>
+</div>
+
+<nav class="flex gap-4 border-b border-slate-200 mb-4 text-sm" aria-label="Queue tabs">
+  {% for key, label in tabs.items %}
+    <a href="?tab={{ key }}{% if band %}&band={{ band }}{% endif %}"
+       class="-mb-px border-b-2 px-1 pb-2 {% if tab == key %}border-brand text-brand font-medium{% else %}border-transparent text-slate-500 hover:text-slate-800{% endif %}"
+       {% if tab == key %}aria-current="page"{% endif %}>
+      {{ label }} <span class="ml-1 rounded-full bg-slate-100 px-2 text-xs text-slate-600">{% if key == "open" %}{{ counts.open }}{% elif key == "decided" %}{{ counts.decided }}{% else %}{{ counts.all }}{% endif %}</span>
+    </a>
+  {% endfor %}
+</nav>
+
+<div class="grid gap-6 xl:grid-cols-[1fr_20rem]">
+  <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+    <table class="w-full text-sm">
+      <thead class="bg-slate-50 text-left text-slate-500">
+        <tr>
+          <th class="px-3 py-2">Score</th>
+          <th class="px-3 py-2">Record A</th>
+          <th class="px-3 py-2">Record B</th>
+          <th class="px-3 py-2">Why we matched</th>
+          <th class="px-3 py-2">Decision</th>
+          <th class="px-3 py-2"><span class="sr-only">Open</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+          {% with c=row.candidate %}
+          <tr class="border-t border-slate-100 hover:bg-slate-50">
+            <td class="px-3 py-2 whitespace-nowrap">
+              <span class="text-lg font-semibold tabular-nums">{{ c.score }}</span><span class="text-slate-400">/100</span>
+              {% include "identity/_band.html" with band=c.band label=c.get_band_display %}
+            </td>
+            <td class="px-3 py-2">
+              <div class="font-medium">{{ c.patient_a.full_name }}</div>
+              <div class="font-mono text-xs text-slate-500">{{ c.patient_a.gnh_id }}</div>
+            </td>
+            <td class="px-3 py-2">
+              <div class="font-medium">{{ c.patient_b.full_name }}</div>
+              <div class="font-mono text-xs text-slate-500">{{ c.patient_b.gnh_id }}</div>
+            </td>
+            <td class="px-3 py-2 text-xs text-slate-600">{{ row.top_reasons|join:", "|default:"—" }}</td>
+            <td class="px-3 py-2">
+              {% if row.decision %}
+                <span class="inline-block rounded-full border px-2 py-0.5 text-xs {% for k, cls in decision_style.items %}{% if k == row.decision.decision %}{{ cls }}{% endif %}{% endfor %}">{{ row.decision.get_decision_display }}</span>
+                <div class="text-xs text-slate-400 mt-0.5">{{ row.decision.reviewer }}</div>
+              {% else %}
+                <span class="text-xs text-slate-400">Not decided</span>
+              {% endif %}
+            </td>
+            <td class="px-3 py-2 text-right">
+              <a href="{% url 'identity:review_detail' c.pk %}" class="inline-flex items-center gap-1 rounded-lg bg-brand px-3 py-1.5 text-xs font-medium text-white hover:opacity-90">
+                Review <i data-lucide="arrow-right" class="size-3" aria-hidden="true"></i>
+              </a>
+            </td>
+          </tr>
+          {% endwith %}
+        {% empty %}
+          <tr><td colspan="6" class="px-3 py-10 text-center text-slate-500">
+            {% if tab == "open" %}Nothing waiting for review.{% else %}No pairs here.{% endif %}
+            <div class="text-xs mt-1">Pairs appear when the resolver scores two records as "likely same person" or "needs review".</div>
+          </td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <aside class="rounded-xl border border-slate-200 bg-white p-4 h-fit">
+    <h2 class="font-semibold text-sm mb-3 flex items-center gap-2"><i data-lucide="scroll-text" class="size-4" aria-hidden="true"></i>Recent decisions</h2>
+    <ol class="space-y-3 text-xs">
+      {% for e in recent %}
+        <li>
+          <div class="font-medium">{{ e.who|default:"system" }}
+            <span class="font-normal text-slate-500">
+              {% if e.action == "identity.review.link" %}linked{% elif e.action == "identity.review.separate" %}kept separate{% elif e.action == "identity.review.unsure" %}marked not sure{% elif e.action == "identity.review.reversed" %}reversed{% else %}{{ e.action }}{% endif %}
+            </span>
+          </div>
+          <div class="font-mono text-slate-500">{{ e.details.patient_a }} · {{ e.details.patient_b }}</div>
+          <div class="text-slate-400">{{ e.time|date:"d M H:i" }}{% if e.object_id %} · <a class="text-brand-azure hover:underline" href="{% url 'identity:review_detail' e.object_id %}">open</a>{% endif %}</div>
+        </li>
+      {% empty %}
+        <li class="text-slate-400">No decisions yet.</li>
+      {% endfor %}
+    </ol>
+  </aside>
+</div>
+{% endblock %}
