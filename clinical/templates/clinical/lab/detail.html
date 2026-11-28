@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Lab order · {{ status.order.patient.gnh_id }}{% endblock %}
+{% block content %}
+{% with order=status.order %}
+<a href="{% url 'clinical:lab_status' %}" class="text-sm text-brand hover:underline">← All lab orders</a>
+<header class="mt-2 mb-5">
+  <h1 class="text-2xl font-semibold">{{ order.service.standard_name }}</h1>
+  <p class="text-sm text-slate-500">
+    {{ order.patient.full_name }} · <span class="font-mono">{{ order.patient.gnh_id }}</span>
+    {% if order.original_name|lower != order.service.standard_name|lower %}· ordered as "{{ order.original_name }}"{% endif %}
+    · by {{ order.ordered_by }}
+  </p>
+</header>
+
+<div class="grid gap-4 lg:grid-cols-3">
+  <section class="lg:col-span-2 rounded-xl border border-slate-200 bg-white p-5" aria-labelledby="timeline-h">
+    <h2 id="timeline-h" class="font-medium mb-4">Progress</h2>
+    <ol class="space-y-4">
+      {% for t in status.timeline %}
+      <li class="flex gap-3">
+        <span class="mt-0.5 size-5 shrink-0 rounded-full grid place-items-center
+          {% if t.is_current and status.is_stale %}bg-alert text-white{% elif t.is_done %}bg-brand text-white{% else %}border-2 border-slate-300{% endif %}">
+          {% if t.is_done %}<i data-lucide="check" class="size-3" aria-hidden="true"></i>{% endif %}
+        </span>
+        <div>
+          <div class="text-sm {% if t.is_current %}font-semibold{% elif not t.is_done %}text-slate-400{% endif %}">{{ t.label }}{% if t.is_current %} <span class="sr-only">(current step)</span>{% endif %}</div>
+          {% if t.time %}<div class="text-xs text-slate-500">{{ t.time|date:"D d M, H:i" }} · {{ t.desk }}</div>{% endif %}
+        </div>
+      </li>
+      {% endfor %}
+    </ol>
+  </section>
+
+  <aside class="space-y-4">
+    <div class="rounded-xl border {% if status.is_stale %}border-red-200 bg-red-50{% else %}border-slate-200 bg-white{% endif %} p-5">
+      <div class="text-xs uppercase tracking-wide text-slate-500">Ask at</div>
+      <div class="font-medium">{{ status.desk }}</div>
+      <div class="mt-2 text-sm">{{ status.step_label }} for {{ status.hours_waiting|floatformat:0 }}h</div>
+      {% if status.is_stale %}<p class="mt-2 text-sm text-alert font-medium">{{ status.stale_reason }}</p>{% endif %}
+    </div>
+
+    {% if show_result %}
+    <div class="rounded-xl border border-slate-200 bg-white p-5">
+      <div class="text-xs uppercase tracking-wide text-slate-500 mb-1">Result</div>
+      <p class="text-sm whitespace-pre-line">{{ order.result|default:"No result text recorded." }}</p>
+    </div>
+    {% endif %}
+
+    {% if can_advance %}
+    <form method="post" action="{% url 'clinical:lab_advance' order.pk %}" class="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
+      {% csrf_token %}
+      <label class="block text-sm">Desk (optional)
+        <input name="desk" maxlength="60" placeholder="e.g. Lab reception" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+      </label>
+      <button class="w-full rounded-lg bg-brand text-white py-2 text-sm font-medium hover:bg-brand-azure">Mark {{ next_label|lower }}</button>
+    </form>
+    {% endif %}
+  </aside>
+</div>
+{% endwith %}
+{% endblock %}

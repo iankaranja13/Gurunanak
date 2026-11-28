@@ -2,8 +2,8 @@
 
 Target (proposal): ~120 patients with 25 planted duplicates and known answers, 3 same-name ward
 pairs (both Ahmeds on Ward B), mixed test names (CBC/FBC/Full Haemogram), lab orders at every step
-including stale ones, 2 camps, discharges with follow-ups, booking requests in English and Kiswahili,
-30 staff with 2 weeks of shifts and some leave, a few medicine requests with missing fields.
+including stale ones, 2 camps, discharges with follow-ups, booking requests in English and Kiswahili
+(from Nelson's frontdesk.seed), 30 staff with 2 weeks of shifts and some leave, a few medicine requests with missing fields.
 
 Rules: synthetic names only; deterministic (fixed random seed) so the demo is the same every reset;
 create patients through identity.services.create_patient() so GNH IDs are real.
@@ -23,7 +23,7 @@ from pathlib import Path
 from django.contrib.auth import get_user_model
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
-from django.core.management import call_command
+from django.core.management import call_command, get_commands
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
@@ -48,7 +48,8 @@ from clinical.notes import sort_into_sections
 from core import settings_store
 from core.audit import log
 from core.roles import Role
-from frontdesk.models import AppointmentSlot, BookingRequest, BookingStatus, Channel, Clinic
+from frontdesk import seed as frontdesk_seed
+from frontdesk.models import BookingRequest, Clinic
 from identity import review
 from identity.models import Decision, MatchCandidate, Patient, Sex
 from identity.resolver import FieldScore, MatchResult, PersonFields, band_for, score_pair
@@ -93,28 +94,10 @@ WARDS = [
 ]
 BEDS_PER_WARD = 8
 
-CLINICS = [
-    (
-        "Paediatrics",
-        "Paediatrics",
-        ["child", "children", "baby", "paediatric", "kid"],
-        ["watoto", "mtoto", "kliniki ya watoto"],
-    ),
-    (
-        "General OPD",
-        "Outpatients",
-        ["fever", "cough", "general", "check-up", "headache"],
-        ["homa", "kikohozi", "kichwa"],
-    ),
-    (
-        "Antenatal",
-        "Obstetrics and Gynaecology",
-        ["pregnant", "pregnancy", "antenatal"],
-        ["mjamzito", "mimba", "kliniki ya akina mama"],
-    ),
+# Clinics, keywords, slots and booking requests come from Nelson's frontdesk.seed.
+# We add only the clinics his list doesn't have (used by visits, follow-ups and camps).
+EXTRA_CLINICS = [
     ("Diabetes", "Medicine", ["diabetes", "diabetic", "sugar"], ["kisukari", "sukari"]),
-    ("Eye", "Ophthalmology", ["eye", "eyes", "vision", "glasses"], ["macho", "jicho"]),
-    ("Dental", "Dental", ["tooth", "teeth", "toothache", "dentist"], ["jino", "meno"]),
     ("Surgical OPD", "Surgery", ["wound", "stitches", "dressing", "hernia"], ["kidonda", "kushona"]),
 ]
 
@@ -283,59 +266,17 @@ VISIT_NOTES = [
     ),
 ]
 
-BOOKINGS = [
-    # channel, language, text, clinic, hours ago, status
-    (
-        Channel.PHONE,
-        "en",
-        "Mother calling to bring her baby to the children's clinic, cough for a week",
-        "Paediatrics",
-        2,
-        BookingStatus.NEW,
-    ),
-    (
-        Channel.WALK_IN,
-        "sw",
-        "Nataka kuleta mtoto kliniki ya watoto, ana homa tangu jana",
-        "Paediatrics",
-        5,
-        BookingStatus.NEW,
-    ),
-    (
-        Channel.PHONE,
-        "sw",
-        "Mama mjamzito anaomba nafasi kliniki ya akina mama wiki hii",
-        "Antenatal",
-        27,
-        BookingStatus.NEW,
-    ),
-    (
-        Channel.PHONE,
-        "en",
-        "Needs a follow-up for his sugar levels, says he is diabetic",
-        "Diabetes",
-        49,
-        BookingStatus.NEW,
-    ),
-    (Channel.WALK_IN, "sw", "Ninahitaji kupima sukari, nina kisukari", "Diabetes", 1, BookingStatus.NEW),
-    (Channel.PHONE, "en", "Blurred vision in the left eye for two weeks", "Eye", 30, BookingStatus.NEW),
-    (Channel.PHONE, "sw", "Macho yananiuma na kuwasha", "Eye", 8, BookingStatus.NEW),
-    (Channel.WALK_IN, "en", "Toothache since Monday, would like to see the dentist", "Dental", 3, BookingStatus.NEW),
-    (Channel.PHONE, "en", "Wants a general check-up, headache on and off", "General OPD", 72, BookingStatus.NEW),
-    (Channel.PHONE, "en", "Dressing change for wound after surgery", "Surgical OPD", 20, BookingStatus.CONFIRMED),
-]
-
 CAMPS = [
     ("Kibera community health camp", 21, "Kibera, Olympic grounds"),
     ("Ruiru diabetes and blood pressure screening", 9, "Ruiru market"),
 ]
 CAMP_REASONS = [
-    ("BP 168/102, needs review", "General OPD"),
+    ("BP 168/102, needs review", "General Outpatient"),
     ("RBS 16.4, possible diabetes", "Diabetes"),
-    ("Poor vision, needs eye exam", "Eye"),
+    ("Poor vision, needs eye exam", "Eye Clinic"),
     ("Child with chronic cough", "Paediatrics"),
     ("Dental caries, pain", "Dental"),
-    ("Pregnant, no antenatal visit yet", "Antenatal"),
+    ("Pregnant, no antenatal visit yet", "Maternity"),
     ("Non-healing leg wound", "Surgical OPD"),
 ]
 
@@ -462,6 +403,35 @@ class Person:
         )
 
 
+def describe_change(base: Person, dup: Person, kind: str) -> str:
+    """Plain words for the answer key, so a miss on the accuracy page can be explained."""
+    changed = [
+        (getattr(base, attr), getattr(dup, attr))
+        for attr in ("first_name", "middle_name", "last_name")
+        if getattr(base, attr) != getattr(dup, attr)
+    ]
+    pair = changed[0] if changed else ("", "")
+    if kind == "order_swap":
+        return f"names in a different order ({base.first_name} {base.middle_name} {base.last_name} / {dup.first_name} {dup.middle_name} {dup.last_name})"
+    if kind == "initial":
+        return f"middle name as an initial ({base.middle_name}/{dup.middle_name})"
+    if kind == "spelling":
+        return f"spelling variant {pair[0]}/{pair[1]}"
+    if kind == "married_name":
+        return f"married name {base.last_name}/{dup.last_name}" + (
+            ", new phone" if base.phone != dup.phone else ", same phone"
+        )
+    if kind == "no_id_estimated_dob":
+        return "no national ID and an estimated birth date on the second record"
+    if kind == "typo":
+        return f"typo in first name {pair[0]}/{pair[1]}"
+    if kind == "dropped_middle":
+        return f"middle name left out ({base.middle_name})"
+    if kind == "new_phone":
+        return "new phone number, same national ID"
+    return kind
+
+
 class Command(BaseCommand):
     help = "Load the synthetic demo dataset (deterministic). Use `manage.py reset_demo` to wipe and reload."
 
@@ -488,7 +458,6 @@ class Command(BaseCommand):
         scorer = self.seed_candidates()
         self.seed_admissions_and_follow_ups()
         self.seed_labs()
-        self.seed_frontdesk()
         self.seed_visits_and_notes()
         self.seed_outreach()
         self.seed_pharmacy()
@@ -579,10 +548,12 @@ class Command(BaseCommand):
             self.beds[name] = [
                 Bed.objects.create(ward=ward, label=f"{prefix}-{i:02d}") for i in range(1, BEDS_PER_WARD + 1)
             ]
-        self.clinics = {
-            name: Clinic.objects.create(name=name, department=self.departments[dept], keywords_en=en, keywords_sw=sw)
-            for name, dept, en, sw in CLINICS
-        }
+        frontdesk_seed.seed()  # Nelson: clinics, keywords, slots, booking requests
+        for name, dept, en, sw in EXTRA_CLINICS:
+            Clinic.objects.get_or_create(
+                name=name, defaults={"department": self.departments[dept], "keywords_en": en, "keywords_sw": sw}
+            )
+        self.clinics = {c.name: c for c in Clinic.objects.all()}
 
     def seed_services(self) -> None:
         self.services: dict[str, ServiceCatalogue] = {}
@@ -743,6 +714,7 @@ class Command(BaseCommand):
             taken.add((first, last))
             p = Person(first_name=first, middle_name=middle, last_name=last, sex=sex, date_of_birth=dob, tag=tag)
             p.phone = phone or self.new_phone()
+            self._phones.add(p.phone)  # keep random phones from ever reusing a demo number
             p.national_id = None if kid or not nid else self.new_national_id()
             if kid:
                 p.next_of_kin_name, p.next_of_kin_phone, p.next_of_kin_relationship = f"Janet {last}", p.phone, "Mother"
@@ -750,7 +722,7 @@ class Command(BaseCommand):
 
         # The demo cast. Different people who look alike are NOT planted duplicates.
         self.mary = special(
-            "Mary", "Wanjiru", "Kamau", Sex.FEMALE, date(1988, 3, 14), "registration_demo", phone="254722431908"
+            "Mary", "Wanjiru", "Kamau", Sex.FEMALE, date(1988, 3, 14), "registration_demo", phone="254712345678"
         )
         ahmed_1 = special("Mohammed", "", "Ahmed", Sex.MALE, date(1971, 6, 2), "ward_b_pair")
         ahmed_2 = special("Mohamed", "", "Ahmed", Sex.MALE, date(1994, 11, 19), "ward_b_pair")
@@ -877,6 +849,10 @@ class Command(BaseCommand):
             score_pair(fields[0], fields[1])
         except NotImplementedError:
             scorer = "provisional"
+        if scorer == "resolver" and "build_match_candidates" in get_commands():
+            # Ian's table builder (handles shared phones); idempotent. Present once ian/resolver is merged.
+            call_command("build_match_candidates", stdout=io.StringIO())
+            return scorer
         variants = load_variants()
         rows = []
         for i in range(len(patients)):
@@ -970,14 +946,14 @@ class Command(BaseCommand):
 
         # Discharges in the last 10 days, each with a follow-up task.
         discharged = [
-            ("Ward B", "Malaria, treated", "General OPD"),
+            ("Ward B", "Malaria, treated", "General Outpatient"),
             ("Ward B", "Diabetic ketoacidosis, resolved", "Diabetes"),
             ("Ward A", "Laparoscopic cholecystectomy", "Surgical OPD"),
             ("Ward A", "Open reduction, fractured radius", "Surgical OPD"),
-            ("Ward B", "Pneumonia, treated", "General OPD"),
+            ("Ward B", "Pneumonia, treated", "General Outpatient"),
             ("Ward A", "Abscess drainage", "Surgical OPD"),
-            ("Ward B", "Heart failure, stabilised", "General OPD"),
-            ("Ward B", "Hypertension, new diagnosis", "General OPD"),
+            ("Ward B", "Heart failure, stabilised", "General Outpatient"),
+            ("Ward B", "Hypertension, new diagnosis", "General Outpatient"),
         ]
         self.follow_ups: list[FollowUp] = []
         people = self.free_people(kids=False, n=len(discharged))
@@ -993,15 +969,16 @@ class Command(BaseCommand):
                 admitted_at=self.ago((out_days + stay) * 24),
                 discharged_at=self.ago(out_days * 24 - 2),
             )
-            self.follow_ups.append(
-                FollowUp.objects.create(
-                    admission=admission,
-                    patient=person.patient,
-                    due_date=self.today - timedelta(days=out_days) + timedelta(days=7 if i % 2 else 3),
-                    next_clinic=self.clinics[clinic],
-                    doctor=doctor,
-                )
-            )
+            # Rich's outreach signal creates the follow-up on discharge; set the demo values on it.
+            # Without that signal (outreach not merged yet), create it here.
+            values = {
+                "patient": person.patient,
+                "due_date": self.today - timedelta(days=out_days) + timedelta(days=7 if i % 2 else 3),
+                "next_clinic": self.clinics[clinic],
+                "doctor": doctor,
+            }
+            follow_up, _ = FollowUp.objects.update_or_create(admission=admission, defaults=values)
+            self.follow_ups.append(follow_up)
 
         caller = self.users["nurse"]
         attempts = [
@@ -1087,61 +1064,6 @@ class Command(BaseCommand):
         for p in self.free_people(n=8):
             self.add_order(p, rng.choice(codes), LabStep.REVIEWED, stale=False, last_hours_ago=rng.uniform(48, 400))
 
-    # ---------------------------------------------------------------- front desk
-
-    def seed_frontdesk(self) -> None:
-        rng = self.rng
-        slots_by_clinic: dict[str, list[AppointmentSlot]] = {name: [] for name in self.clinics}
-        offset, made_days = 0, 0
-        while made_days < 5:
-            offset += 1
-            if (self.today + timedelta(days=offset)).weekday() == 6:  # no clinics on Sunday
-                continue
-            made_days += 1
-            for c_index, (name, clinic) in enumerate(self.clinics.items()):
-                doctor = self.doctors[(c_index + offset) % len(self.doctors)]
-                for n in range(6):
-                    start = self.at(offset, 9) + timedelta(minutes=30 * n)
-                    slots_by_clinic[name].append(
-                        AppointmentSlot.objects.create(
-                            clinic=clinic, doctor=doctor, start=start, end=start + timedelta(minutes=30)
-                        )
-                    )
-        # About a quarter of slots are already booked.
-        bookable = [p for p in self.people if not p.tag and id(p) not in self.dup_ids]
-        for slots in slots_by_clinic.values():
-            for slot in slots:
-                if rng.random() < 0.25:
-                    slot.booked_patient = rng.choice(bookable).patient
-                    slot.save(update_fields=["booked_patient"])
-
-        known = [p for p in bookable if p.phone][:3]
-        for i, (channel, language, text, clinic, hours, status) in enumerate(BOOKINGS):
-            person = known[i] if i < len(known) else None
-            if person:
-                caller_name, caller_phone = person.patient.full_name, person.phone
-            else:
-                caller_name = f"{rng.choice(FEMALE_FIRST + MALE_FIRST)} {rng.choice(LAST)}"
-                caller_phone = self.new_phone()
-            slot = None
-            if status == BookingStatus.CONFIRMED:
-                slot = next(s for s in slots_by_clinic[clinic] if s.booked_patient_id is None)
-                if person:
-                    slot.booked_patient = person.patient
-                    slot.save(update_fields=["booked_patient"])
-            req = BookingRequest.objects.create(
-                channel=channel,
-                raw_text=text,
-                language=language,
-                caller_name=caller_name,
-                caller_phone=caller_phone,
-                patient=person.patient if person else None,
-                matched_clinic=self.clinics[clinic],
-                slot=slot,
-                status=status,
-            )
-            BookingRequest.objects.filter(pk=req.pk).update(created_at=self.ago(hours))
-
     # ---------------------------------------------------------------- visits and notes
 
     def seed_visits_and_notes(self) -> None:
@@ -1152,12 +1074,12 @@ class Command(BaseCommand):
 
         # Past visits with notes: (clinic, patient pool, days ago, clinician)
         noted = [
-            ("General OPD", adults, 1, self.doctor),
+            ("General Outpatient", adults, 1, self.doctor),
             ("Diabetes", adults, 3, self.doctor),
             ("Paediatrics", kids, 4, self.users["dr.kosgei"]),
             ("Surgical OPD", adults, 5, self.users["dr.patel"]),
-            ("General OPD", adults, 0, self.doctor),
-            ("Antenatal", women, 6, self.users["dr.wanyama"]),
+            ("General Outpatient", adults, 0, self.doctor),
+            ("Maternity", women, 6, self.users["dr.wanyama"]),
         ]
         for (clinic, pool, days, clinician), (raw, signed) in zip(noted, VISIT_NOTES, strict=True):
             when = self.at(-days, 9) + timedelta(minutes=rng.randint(0, 150)) if days else self.ago(3)
@@ -1173,7 +1095,7 @@ class Command(BaseCommand):
 
         # More past visits without notes, and today's list for the live demo.
         for _ in range(12):
-            clinic = rng.choice(["General OPD", "Diabetes", "Surgical OPD", "Eye"])
+            clinic = rng.choice(["General Outpatient", "Diabetes", "Surgical OPD", "Eye Clinic"])
             Visit.objects.create(
                 patient=rng.choice(adults).patient,
                 clinic=self.clinics[clinic],
@@ -1183,7 +1105,7 @@ class Command(BaseCommand):
         for n in range(4):  # seen in the last few hours, no note yet
             Visit.objects.create(
                 patient=rng.choice(adults).patient,
-                clinic=self.clinics["General OPD"],
+                clinic=self.clinics["General Outpatient"],
                 clinician=self.doctor,
                 time=self.now - timedelta(minutes=40 * (n + 1)),
             )
@@ -1191,7 +1113,7 @@ class Command(BaseCommand):
         for _ in range(2):
             Visit.objects.create(
                 patient=rng.choice(adults).patient,
-                clinic=self.clinics["General OPD"],
+                clinic=self.clinics["General Outpatient"],
                 clinician=self.users["nurse"],
                 time=self.at(-1, rng.randint(8, 12)),
             )
@@ -1329,8 +1251,11 @@ class Command(BaseCommand):
     def write_planted_csv(self) -> None:
         buffer = io.StringIO()
         writer = csv.writer(buffer, lineterminator="\n")
-        writer.writerow(["gnh_id_a", "gnh_id_b", "kind"])
-        rows = sorted(tuple(sorted((b.patient.gnh_id, d.patient.gnh_id))) + (kind,) for b, d, kind in self.planted)
+        writer.writerow(["gnh_id_a", "gnh_id_b", "what_changed"])
+        rows = sorted(
+            tuple(sorted((b.patient.gnh_id, d.patient.gnh_id))) + (describe_change(b, d, kind),)
+            for b, d, kind in self.planted
+        )
         writer.writerows(rows)
         content = buffer.getvalue()
         if not PLANTED_CSV.exists() or PLANTED_CSV.read_text(encoding="utf-8") != content:

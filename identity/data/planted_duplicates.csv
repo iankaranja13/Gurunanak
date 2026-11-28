@@ -1,26 +1,26 @@
-gnh_id_a,gnh_id_b,kind
-GNH-2026-0004,GNH-2026-0070,order_swap
-GNH-2026-0006,GNH-2026-0094,typo
-GNH-2026-0008,GNH-2026-0069,married_name
-GNH-2026-0012,GNH-2026-0029,initial
-GNH-2026-0018,GNH-2026-0055,dropped_middle
-GNH-2026-0019,GNH-2026-0077,new_phone
-GNH-2026-0022,GNH-2026-0111,order_swap
-GNH-2026-0024,GNH-2026-0053,initial
-GNH-2026-0030,GNH-2026-0119,spelling
-GNH-2026-0032,GNH-2026-0071,married_name
-GNH-2026-0037,GNH-2026-0118,typo
-GNH-2026-0046,GNH-2026-0112,new_phone
-GNH-2026-0047,GNH-2026-0115,spelling
-GNH-2026-0048,GNH-2026-0099,married_name
-GNH-2026-0050,GNH-2026-0120,spelling
-GNH-2026-0051,GNH-2026-0105,dropped_middle
-GNH-2026-0054,GNH-2026-0085,initial
-GNH-2026-0058,GNH-2026-0086,typo
-GNH-2026-0063,GNH-2026-0109,no_id_estimated_dob
-GNH-2026-0072,GNH-2026-0110,spelling
-GNH-2026-0075,GNH-2026-0117,order_swap
-GNH-2026-0084,GNH-2026-0114,dropped_middle
-GNH-2026-0093,GNH-2026-0116,no_id_estimated_dob
-GNH-2026-0095,GNH-2026-0098,no_id_estimated_dob
-GNH-2026-0101,GNH-2026-0113,new_phone
+gnh_id_a,gnh_id_b,what_changed
+GNH-2026-0004,GNH-2026-0070,names in a different order (Joyce Wanjiru Nyamweya / Nyamweya Joyce Wanjiru)
+GNH-2026-0006,GNH-2026-0094,typo in first name Francis/Francs
+GNH-2026-0008,GNH-2026-0069,"married name Hassan/Omondi, new phone"
+GNH-2026-0012,GNH-2026-0029,middle name as an initial (Moraa/M.)
+GNH-2026-0018,GNH-2026-0055,middle name left out (Moraa)
+GNH-2026-0019,GNH-2026-0077,"new phone number, same national ID"
+GNH-2026-0022,GNH-2026-0111,names in a different order (Purity Awuor Ndungu / Ndungu Purity Awuor)
+GNH-2026-0024,GNH-2026-0053,middle name as an initial (Wafula/W.)
+GNH-2026-0030,GNH-2026-0119,spelling variant Stephen/Steven
+GNH-2026-0032,GNH-2026-0071,"married name Momanyi/Mwangi, same phone"
+GNH-2026-0037,GNH-2026-0118,typo in first name Margaret/Magaret
+GNH-2026-0046,GNH-2026-0112,"new phone number, same national ID"
+GNH-2026-0047,GNH-2026-0115,spelling variant Geoffrey/Jeffrey
+GNH-2026-0048,GNH-2026-0099,"married name Njoroge/Momanyi, same phone"
+GNH-2026-0050,GNH-2026-0120,spelling variant Otieno/Otiyeno
+GNH-2026-0051,GNH-2026-0105,middle name left out (Kamau)
+GNH-2026-0054,GNH-2026-0085,middle name as an initial (Njoroge/N.)
+GNH-2026-0058,GNH-2026-0086,typo in first name Francis/Francs
+GNH-2026-0063,GNH-2026-0109,no national ID and an estimated birth date on the second record
+GNH-2026-0072,GNH-2026-0110,spelling variant Geoffrey/Jeffrey
+GNH-2026-0075,GNH-2026-0117,names in a different order (Jane Moraa Momanyi / Momanyi Jane Moraa)
+GNH-2026-0084,GNH-2026-0114,middle name left out (Maina)
+GNH-2026-0093,GNH-2026-0116,no national ID and an estimated birth date on the second record
+GNH-2026-0095,GNH-2026-0098,no national ID and an estimated birth date on the second record
+GNH-2026-0101,GNH-2026-0113,"new phone number, same national ID"
