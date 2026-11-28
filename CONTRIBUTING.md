@@ -18,6 +18,10 @@ Shared app, several owners (`identity`, `clinical`)? Keep your views in their ow
 `clinical/views.py` imports from `views_ward.py` / `views_chart.py` (Mike), `views_lab.py` (Nelson), `views_notes.py` (Delton).
 Each new view: add it to the app's `urls.py` and, if it's in the menu, to `nav.py`.
 
+`urls.py` and `nav.py` are shared: each owner edits **only their own lines**, on their own branch.
+A menu entry's `roles` must match its view's `@role_required(...)` exactly — `make test` fails if they differ.
+Who may use a screen comes from the PRD permission matrix (`docs/GNH_Hospital_Management_System_PRD.pdf`, §3.2); ask Nelson before widening it.
+
 ## Branches and commits
 - One branch per person off `main` (names above). Pull `main` often: `git pull origin main`.
 - Commit messages: `feat(identity): live duplicate search`, `fix(staffing): exclude staff on leave`. Types: feat, fix, refactor, test, docs, chore.
