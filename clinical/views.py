@@ -1,0 +1,8 @@
+"""clinical views are split by owner to avoid merge conflicts. Add your views to your own module."""
+
+from clinical.views_chart import chart_search  # Mike
+from clinical.views_lab import lab_status  # Nelson
+from clinical.views_notes import visit_notes  # Delton
+from clinical.views_ward import ward_board  # Mike
+
+__all__ = ["ward_board", "chart_search", "lab_status", "visit_notes"]

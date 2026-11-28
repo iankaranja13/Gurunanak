@@ -1,0 +1,7 @@
+{% if messages %}
+  <div class="mb-4 space-y-2">
+    {% for message in messages %}
+      <div class="rounded-lg border px-4 py-2 text-sm {% if message.tags == 'error' %}border-red-200 bg-red-50 text-red-800{% else %}border-slate-200 bg-white{% endif %}" role="status">{{ message }}</div>
+    {% endfor %}
+  </div>
+{% endif %}

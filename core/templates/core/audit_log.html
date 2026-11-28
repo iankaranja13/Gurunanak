@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Audit log{% endblock %}
+{% block content %}
+<h1 class="text-2xl font-semibold mb-4">Audit log</h1>
+<div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+  <table class="w-full text-sm">
+    <thead class="bg-slate-50 text-left text-slate-500">
+      <tr><th class="px-3 py-2">Time</th><th class="px-3 py-2">Who</th><th class="px-3 py-2">Action</th><th class="px-3 py-2">Object</th><th class="px-3 py-2">Details</th></tr>
+    </thead>
+    <tbody>
+      {% for e in entries %}
+        <tr class="border-t border-slate-100">
+          <td class="px-3 py-2 whitespace-nowrap">{{ e.time|date:"d M H:i" }}</td>
+          <td class="px-3 py-2">{{ e.who|default:"system" }}</td>
+          <td class="px-3 py-2 font-mono text-xs">{{ e.action }}</td>
+          <td class="px-3 py-2 text-xs">{{ e.object_type }} {{ e.object_id }}</td>
+          <td class="px-3 py-2 text-xs text-slate-500">{{ e.details }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="5" class="px-3 py-6 text-center text-slate-500">No audit entries yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

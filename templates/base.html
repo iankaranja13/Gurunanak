@@ -1,0 +1,40 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Kamilisha{% endblock %} · Guru Nanak</title>
+  {# Everything is served locally — the app must work on a closed network. #}
+  <script src="{% static 'vendor/tailwind.browser.js' %}"></script>
+  <script defer src="{% static 'vendor/htmx.min.js' %}"></script>
+  <script defer src="{% static 'vendor/alpine.min.js' %}"></script>
+  <script src="{% static 'vendor/lucide.min.js' %}"></script>
+  <style type="text/tailwindcss">
+    @theme {
+      --color-brand: #0528E3;      /* Guru Nanak royal blue: main actions, identity */
+      --color-brand-azure: #1F66FB;/* interactive elements */
+      --color-brand-gold: #FACF07; /* accents */
+      --color-alert: #DC2626;      /* same-name banner, stale flags */
+    }
+  </style>
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  {% block head %}{% endblock %}
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-900" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+  {% include "partials/synthetic_banner.html" %}
+
+  {% if user.is_authenticated %}
+  <div class="flex min-h-[calc(100vh-2rem)]">
+    {% include "partials/sidebar.html" %}
+    <main class="flex-1 p-6 min-w-0">
+      {% include "partials/messages.html" %}
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+  {% else %}
+    {% block public %}{% endblock %}
+  {% endif %}
+
+  <script src="{% static 'js/app.js' %}"></script>
+</body>
+</html>

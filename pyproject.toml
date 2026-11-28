@@ -1,0 +1,10 @@
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = ["*/migrations/*", "static/vendor/*"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "DJ"]
+# E501: `ruff format` handles wrapping. DJ001: national_id is nullable by design (proposal).
+# DJ008/DJ012: __str__ is optional tonight.
+ignore = ["E501", "DJ001", "DJ008", "DJ012"]

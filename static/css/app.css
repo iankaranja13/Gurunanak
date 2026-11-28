@@ -1,0 +1,3 @@
+/* Small global styles. Component styling uses Tailwind classes in templates. */
+.htmx-indicator { opacity: 0; transition: opacity 150ms; }
+.htmx-request .htmx-indicator, .htmx-request.htmx-indicator { opacity: 1; }

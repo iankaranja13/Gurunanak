@@ -1,0 +1,35 @@
+<nav class="w-64 shrink-0 m-3 rounded-2xl bg-white shadow-sm border border-slate-200 p-4 flex flex-col" aria-label="Main">
+  <div class="flex items-center gap-2 mb-6">
+    <div class="size-9 rounded-lg bg-brand text-white grid place-items-center font-bold">K</div>
+    <div>
+      <div class="font-semibold leading-tight">Kamilisha</div>
+      <div class="text-xs text-slate-500">Guru Nanak Hospital</div>
+    </div>
+  </div>
+
+  <div class="rounded-xl bg-slate-50 p-3 mb-4">
+    <div class="text-sm font-medium">{{ user }}</div>
+    <span class="inline-block mt-1 text-xs px-2 py-0.5 rounded-full bg-brand/10 text-brand font-medium">{{ user.get_role_display }}</span>
+  </div>
+
+  <div class="flex-1 space-y-4 overflow-y-auto">
+    {% for section, items in nav_sections %}
+      <div>
+        <div class="px-2 mb-1 text-[11px] uppercase tracking-wide text-slate-400">{{ section }}</div>
+        {% for item, url in items %}
+          <a href="{{ url }}"
+             class="flex items-center gap-2 px-2 py-1.5 rounded-lg text-sm hover:bg-slate-100 {% if request.path == url %}bg-brand/10 text-brand font-medium{% endif %}">
+            <i data-lucide="{{ item.icon }}" class="size-4" aria-hidden="true"></i>{{ item.label }}
+          </a>
+        {% endfor %}
+      </div>
+    {% endfor %}
+  </div>
+
+  <form method="post" action="{% url 'core:logout' %}" class="mt-4">
+    {% csrf_token %}
+    <button class="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-sm text-slate-600 hover:bg-slate-100">
+      <i data-lucide="log-out" class="size-4" aria-hidden="true"></i> Sign out
+    </button>
+  </form>
+</nav>

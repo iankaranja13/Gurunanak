@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block public %}
+<div class="min-h-[calc(100vh-2rem)] grid place-items-center bg-gradient-to-br from-brand to-brand-azure p-4">
+  <form method="post" class="w-full max-w-sm rounded-2xl bg-white/90 backdrop-blur shadow-xl p-8 space-y-4">
+    {% csrf_token %}
+    <div>
+      <h1 class="text-xl font-semibold">Kamilisha</h1>
+      <p class="text-sm text-slate-500">Guru Nanak Hospital · staff sign-in</p>
+    </div>
+    {% if form.errors %}
+      <p class="text-sm text-red-700" role="alert">Username or password is incorrect.</p>
+    {% endif %}
+    <label class="block text-sm">Username
+      <input name="username" autofocus required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2">
+    </label>
+    <label class="block text-sm">Password
+      <input name="password" type="password" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2">
+    </label>
+    <input type="hidden" name="next" value="{{ next }}">
+    <button class="w-full rounded-lg bg-brand text-white py-2 font-medium hover:bg-brand-azure">Sign in</button>
+    <p class="text-xs text-slate-500">Demo accounts: reception, nurse, doctor, lab, pharmacist, supervisor, admin.</p>
+  </form>
+</div>
+{% endblock %}
