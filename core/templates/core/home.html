@@ -1,15 +1,113 @@
 {% extends "base.html" %}
-{% block title %}Home{% endblock %}
+{% block title %}Dashboard{% endblock %}
 {% block content %}
-<h1 class="text-2xl font-semibold mb-1">Habari, {{ user.first_name|default:user.username }}</h1>
-<p class="text-slate-500 mb-6">Right patient, right record. Pick a screen from the menu.</p>
-<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-  {% for section, items in nav_sections %}{% for item, url in items %}{% if item.url_name != "core:home" %}
-    <a href="{{ url }}" class="rounded-xl border border-slate-200 bg-white p-4 hover:border-brand">
-      <i data-lucide="{{ item.icon }}" class="size-5 text-brand mb-2" aria-hidden="true"></i>
-      <div class="font-medium">{{ item.label }}</div>
-      <div class="text-xs text-slate-500">{{ section }}</div>
-    </a>
-  {% endif %}{% endfor %}{% endfor %}
+<div class="max-w-6xl mx-auto space-y-6">
+  {# Welcome header with role context & primary action #}
+  <div class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <p class="text-xs font-semibold uppercase tracking-wider text-brand">{{ user.get_role_display }} workspace · {{ today|date:"D, d M Y" }}</p>
+      <h1 class="text-2xl font-bold tracking-tight text-slate-900 mt-0.5">Habari, {{ user.first_name|default:user.username }}</h1>
+      <p class="text-sm text-slate-500 mt-0.5">Right patient, right record — live hospital queues and workflows for your shift.</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      {% if user.role == "receptionist" or user.role == "admin" %}
+        <a href="{% url 'identity:register' %}" class="inline-flex items-center gap-1.5 rounded-xl bg-brand hover:bg-brand-azure px-4 py-2 text-xs font-semibold text-white shadow-xs transition">
+          <i data-lucide="user-plus" class="size-3.5" aria-hidden="true"></i>Register patient
+        </a>
+        <a href="{% url 'frontdesk:bookings' %}" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs transition">
+          <i data-lucide="calendar-plus" class="size-3.5" aria-hidden="true"></i>New booking
+        </a>
+      {% elif user.role == "doctor" or user.role == "nurse" %}
+        <a href="{% url 'clinical:ward_board' %}" class="inline-flex items-center gap-1.5 rounded-xl bg-brand hover:bg-brand-azure px-4 py-2 text-xs font-semibold text-white shadow-xs transition">
+          <i data-lucide="bed-double" class="size-3.5" aria-hidden="true"></i>Open ward board
+        </a>
+        <a href="{% url 'clinical:chart_search' %}" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs transition">
+          <i data-lucide="file-heart" class="size-3.5" aria-hidden="true"></i>Search patient chart
+        </a>
+      {% elif user.role == "lab" %}
+        <a href="{% url 'clinical:lab_status' %}" class="inline-flex items-center gap-1.5 rounded-xl bg-brand hover:bg-brand-azure px-4 py-2 text-xs font-semibold text-white shadow-xs transition">
+          <i data-lucide="flask-conical" class="size-3.5" aria-hidden="true"></i>Open lab queue
+        </a>
+      {% elif user.role == "pharmacist" %}
+        <a href="{% url 'pharmacy:medicine_requests' %}" class="inline-flex items-center gap-1.5 rounded-xl bg-brand hover:bg-brand-azure px-4 py-2 text-xs font-semibold text-white shadow-xs transition">
+          <i data-lucide="pill" class="size-3.5" aria-hidden="true"></i>Review medicine requests
+        </a>
+      {% elif user.role == "supervisor" %}
+        <a href="{% url 'staffing:roster' %}" class="inline-flex items-center gap-1.5 rounded-xl bg-brand hover:bg-brand-azure px-4 py-2 text-xs font-semibold text-white shadow-xs transition">
+          <i data-lucide="calendar-clock" class="size-3.5" aria-hidden="true"></i>Open roster &amp; cover
+        </a>
+      {% endif %}
+    </div>
+  </div>
+
+  {# Live priority KPIs for this role #}
+  {% if stats %}
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      {% for s in stats %}
+        <a href="{{ s.url }}" class="group rounded-2xl bg-white border p-5 shadow-sm transition hover:shadow-md {% if s.tone == 'red' %}border-red-200 hover:border-red-300{% elif s.tone == 'amber' %}border-amber-200 hover:border-amber-300{% else %}border-slate-200 hover:border-brand/40{% endif %}">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-medium text-slate-500">{{ s.label }}</span>
+            <span class="size-8 rounded-xl grid place-items-center {% if s.tone == 'red' %}bg-red-50 text-red-600{% elif s.tone == 'amber' %}bg-amber-50 text-amber-700{% elif s.tone == 'emerald' %}bg-emerald-50 text-emerald-700{% else %}bg-brand/10 text-brand{% endif %}">
+              <i data-lucide="{{ s.icon }}" class="size-4" aria-hidden="true"></i>
+            </span>
+          </div>
+          <div class="mt-3 text-3xl font-bold tracking-tight {% if s.tone == 'red' %}text-red-700{% elif s.tone == 'amber' %}text-amber-800{% else %}text-slate-900{% endif %}">{{ s.value }}</div>
+          <div class="mt-1 text-xs text-slate-500 group-hover:text-slate-700">{{ s.hint }}</div>
+        </a>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  {# Patient Care Pathway indicator #}
+  <div class="rounded-2xl bg-white border border-slate-200 shadow-sm px-5 py-4">
+    <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-3">Hospital patient pathway</div>
+    <ol class="flex flex-wrap items-center gap-2 text-xs">
+      <li class="inline-flex items-center gap-1.5 rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1.5 font-medium text-slate-700">
+        <span class="size-4 rounded-full bg-brand text-white text-[10px] grid place-items-center font-bold">1</span>Register &amp; ID
+      </li>
+      <i data-lucide="chevron-right" class="size-3.5 text-slate-300" aria-hidden="true"></i>
+      <li class="inline-flex items-center gap-1.5 rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1.5 font-medium text-slate-700">
+        <span class="size-4 rounded-full bg-brand text-white text-[10px] grid place-items-center font-bold">2</span>Book &amp; Check-in
+      </li>
+      <i data-lucide="chevron-right" class="size-3.5 text-slate-300" aria-hidden="true"></i>
+      <li class="inline-flex items-center gap-1.5 rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1.5 font-medium text-slate-700">
+        <span class="size-4 rounded-full bg-brand text-white text-[10px] grid place-items-center font-bold">3</span>Consult &amp; Labs
+      </li>
+      <i data-lucide="chevron-right" class="size-3.5 text-slate-300" aria-hidden="true"></i>
+      <li class="inline-flex items-center gap-1.5 rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1.5 font-medium text-slate-700">
+        <span class="size-4 rounded-full bg-brand text-white text-[10px] grid place-items-center font-bold">4</span>Ward &amp; Discharge
+      </li>
+      <i data-lucide="chevron-right" class="size-3.5 text-slate-300" aria-hidden="true"></i>
+      <li class="inline-flex items-center gap-1.5 rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1.5 font-medium text-slate-700">
+        <span class="size-4 rounded-full bg-brand text-white text-[10px] grid place-items-center font-bold">5</span>Follow-up &amp; Outreach
+      </li>
+    </ol>
+  </div>
+
+  {# Department-grouped module cards #}
+  <div class="space-y-5">
+    {% for section, items in nav_sections %}
+      {% if section != "Home" %}
+        <section>
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2.5 px-1">{{ section }}</h2>
+          <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {% for item, url in items %}
+              <a href="{{ url }}" class="group rounded-2xl border border-slate-200 bg-white p-4 shadow-xs transition hover:border-brand/50 hover:shadow-sm flex items-start gap-3.5">
+                <div class="size-10 shrink-0 rounded-xl bg-brand/8 text-brand grid place-items-center group-hover:bg-brand group-hover:text-white transition">
+                  <i data-lucide="{{ item.icon }}" class="size-5" aria-hidden="true"></i>
+                </div>
+                <div class="min-w-0">
+                  <div class="font-semibold text-sm text-slate-900 group-hover:text-brand transition">{{ item.label }}</div>
+                  <p class="mt-0.5 text-xs text-slate-500 leading-relaxed">
+                    {% for key, desc in descriptions.items %}{% if key == item.url_name %}{{ desc }}{% endif %}{% endfor %}
+                  </p>
+                </div>
+              </a>
+            {% endfor %}
+          </div>
+        </section>
+      {% endif %}
+    {% endfor %}
+  </div>
 </div>
 {% endblock %}

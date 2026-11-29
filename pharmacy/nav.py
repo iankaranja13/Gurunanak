@@ -9,8 +9,8 @@ NAV_ITEMS = [
         "pharmacy:medicine_requests",
         "pill",
         roles=frozenset({Role.DOCTOR, Role.NURSE, Role.PHARMACIST, Role.SUPERVISOR, Role.ADMIN}),
-        section="Tier 2",
-        order=10,
+        section="Operations",
+        order=30,
         enabled=True,
     ),
 ]

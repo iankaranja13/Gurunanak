@@ -76,7 +76,19 @@ def lab_advance(request: HttpRequest, pk: int) -> HttpResponse:
         if not can_record(request.user.role, status.next_step):
             raise PermissionDenied
         desk = request.POST.get("desk", "").strip()[:60]
+        result_text = request.POST.get("result", "").strip()
+        if status.next_step == LabStep.READY and result_text:
+            order.result = result_text
+            order.save(update_fields=["result"])
         event = LabStatusEvent.objects.create(order=order, step=status.next_step, time=timezone.now(), desk=desk)
-        log(request.user, "clinical.lab_step", obj=order, step=event.step, desk=desk, gnh_id=order.patient.gnh_id)
+        log(
+            request.user,
+            "clinical.lab_step",
+            obj=order,
+            step=event.step,
+            desk=desk,
+            gnh_id=order.patient.gnh_id,
+            recorded_result=bool(result_text),
+        )
     messages.success(request, f"Marked {LabStep(event.step).label.lower()}.")
     return redirect("clinical:lab_order_detail", pk=pk)

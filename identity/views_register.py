@@ -101,6 +101,7 @@ def register(request: HttpRequest) -> HttpResponse:
                 msg = f"Registered {patient.full_name} — Patient ID {patient.gnh_id}."
                 if flagged_ids:
                     msg += " Possible match flagged for the review queue, please verify."
+                request.session["last_registered_gnh_id"] = patient.gnh_id
                 messages.success(request, msg)
                 return redirect("identity:register")
         else:
@@ -111,6 +112,9 @@ def register(request: HttpRequest) -> HttpResponse:
     else:
         form = PatientRegistrationForm()
 
+    last_gnh_id = request.session.pop("last_registered_gnh_id", None) if request.method == "GET" else None
+    last_patient = Patient.objects.filter(gnh_id=last_gnh_id).first() if last_gnh_id else None
+
     return render(
         request,
         "identity/register.html",
@@ -120,6 +124,7 @@ def register(request: HttpRequest) -> HttpResponse:
             "query_active": query_active,
             "needs_confirmation": needs_confirmation,
             "recent_patients": recent_registrations(limit=5),
+            "last_patient": last_patient,
         },
     )
 
@@ -157,6 +162,7 @@ def register_use_existing(request: HttpRequest, pk: int) -> HttpResponse:
         score=int(score) if score.isdigit() else None,
         band=band,
     )
+    request.session["last_registered_gnh_id"] = patient.gnh_id
     messages.success(
         request,
         f"Using existing record: {patient.full_name} ({patient.gnh_id}). No duplicate created.",

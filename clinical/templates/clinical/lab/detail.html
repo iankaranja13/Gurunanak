@@ -49,6 +49,11 @@
     {% if can_advance %}
     <form method="post" action="{% url 'clinical:lab_advance' order.pk %}" class="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
       {% csrf_token %}
+      {% if status.next_step == "ready" %}
+        <label class="block text-sm">Lab result (shown to clinical roles only)
+          <textarea name="result" rows="3" placeholder="Enter test findings / values…" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">{{ order.result }}</textarea>
+        </label>
+      {% endif %}
       <label class="block text-sm">Desk (optional)
         <input name="desk" maxlength="60" placeholder="e.g. Lab reception" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
       </label>

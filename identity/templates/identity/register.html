@@ -18,6 +18,38 @@
     </a>
   </div>
 
+  {% if last_patient %}
+    <div class="rounded-2xl bg-brand/5 border border-brand/25 px-5 py-4 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="size-9 rounded-xl bg-brand text-white grid place-items-center shrink-0">
+          <i data-lucide="arrow-right-circle" class="size-5" aria-hidden="true"></i>
+        </div>
+        <div>
+          <div class="text-xs font-semibold uppercase tracking-wider text-brand">Next step in patient pathway</div>
+          <div class="text-sm font-semibold text-slate-900">
+            {{ last_patient.full_name }} <span class="font-mono text-xs text-brand ml-1">{{ last_patient.gnh_id }}</span>
+          </div>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <a
+          href="{% url 'frontdesk:bookings' %}?patient={{ last_patient.gnh_id }}"
+          class="inline-flex items-center gap-1.5 rounded-xl bg-brand hover:bg-brand-azure px-4 py-2 text-xs font-semibold text-white shadow-xs transition"
+        >
+          <i data-lucide="calendar-plus" class="size-3.5" aria-hidden="true"></i>
+          Book appointment
+        </a>
+        <a
+          href="{% url 'clinical:lab_status' %}?q={{ last_patient.gnh_id }}"
+          class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 transition"
+        >
+          <i data-lucide="flask-conical" class="size-3.5" aria-hidden="true"></i>
+          Check lab status
+        </a>
+      </div>
+    </div>
+  {% endif %}
+
   <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
     {# Left column: Registration form #}
     <div class="lg:col-span-7 space-y-5">
@@ -314,8 +346,9 @@
                   <span class="font-medium text-slate-900">{{ p.full_name }}</span>
                   <span class="ml-2 font-mono text-xs text-brand bg-brand/8 px-1.5 py-0.5 rounded">{{ p.gnh_id }}</span>
                 </div>
-                <div class="shrink-0 text-xs text-slate-500 font-mono">
-                  {{ p.phone|default:"No phone" }}
+                <div class="shrink-0 flex items-center gap-3 text-xs">
+                  <span class="text-slate-500 font-mono">{{ p.phone|default:"No phone" }}</span>
+                  <a href="{% url 'frontdesk:bookings' %}?patient={{ p.gnh_id }}" class="font-medium text-brand hover:underline">Book →</a>
                 </div>
               </div>
             {% endfor %}

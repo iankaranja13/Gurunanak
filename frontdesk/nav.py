@@ -9,8 +9,8 @@ NAV_ITEMS = [
         "frontdesk:bookings",
         "calendar-plus",
         roles=frozenset({Role.RECEPTIONIST, Role.SUPERVISOR, Role.ADMIN}),
-        section="Tier 2",
-        order=10,
+        section="Front Desk",
+        order=20,
         enabled=True,
     ),
 ]

@@ -10,9 +10,19 @@ from django.views.decorators.http import require_POST
 from core import settings_store
 from core.permissions import role_required
 from core.roles import Role
+from identity.models import Patient
 from outreach.forms import FollowUpAttemptForm
-from outreach.models import FollowUp, FollowUpStatus, Outcome
-from outreach.services import escalation_reason, record_follow_up_attempt, resolve_escalation, summarize_follow_ups
+from outreach.models import Camp, CampReferral, FollowUp, FollowUpStatus, Outcome, ReferralStatus
+from outreach.services import (
+    escalation_reason,
+    link_referral_to_patient,
+    record_follow_up_attempt,
+    referral_candidates,
+    register_referral_patient,
+    resolve_escalation,
+    set_referral_status,
+    summarize_follow_ups,
+)
 
 STATUS_ORDER = {
     FollowUpStatus.ESCALATED: 0,
@@ -77,20 +87,71 @@ def _follow_ups_context(request: HttpRequest) -> dict:
 
 @role_required(Role.RECEPTIONIST, Role.NURSE, Role.SUPERVISOR, Role.ADMIN)
 def camps(request: HttpRequest) -> HttpResponse:
-    # Owner: Rich. Replace this placeholder with the real screen.
-    from core.placeholder import placeholder
+    """Health camps & referral call list with patient resolver matching."""
+    all_camps = list(Camp.objects.all())
+    camp_id = request.GET.get("camp", "").strip()
+    status_filter = request.GET.get("status", "all").strip()
+    selected_camp = next((c for c in all_camps if str(c.pk) == camp_id), all_camps[0] if all_camps else None)
 
-    return placeholder(
+    referrals_qs = CampReferral.objects.select_related("camp", "referred_to", "linked_patient").order_by("status", "pk")
+    if selected_camp is not None:
+        referrals_qs = referrals_qs.filter(camp=selected_camp)
+    all_for_camp = list(referrals_qs)
+    counts = {
+        "all": len(all_for_camp),
+        "waiting": sum(1 for r in all_for_camp if r.status == ReferralStatus.WAITING),
+        "booked": sum(1 for r in all_for_camp if r.status == ReferralStatus.BOOKED),
+        "unreachable": sum(1 for r in all_for_camp if r.status == ReferralStatus.UNREACHABLE),
+    }
+
+    visible = [r for r in all_for_camp if status_filter == "all" or r.status == status_filter]
+    rows = [{"referral": r, "candidates": referral_candidates(r, limit=2)} for r in visible]
+
+    return render(
         request,
-        title="Health camps",
-        owner="Rich",
-        problem="Problem 5 — lost after the health camp",
-        todo=[
-            "Camps, participants, referrals",
-            "Link referral to patient via identity.resolver",
-            "Status booked / waiting / unreachable and a call list",
-        ],
+        "outreach/camps.html",
+        {
+            "camps": all_camps,
+            "selected_camp": selected_camp,
+            "status_filter": status_filter,
+            "counts": counts,
+            "rows": rows,
+            "statuses": ReferralStatus.choices,
+        },
     )
+
+
+@require_POST
+@role_required(Role.RECEPTIONIST, Role.NURSE, Role.SUPERVISOR, Role.ADMIN)
+def camp_referral_link(request: HttpRequest, pk: int) -> HttpResponse:
+    referral = get_object_or_404(CampReferral.objects.select_related("camp"), pk=pk)
+    patient = get_object_or_404(Patient, pk=request.POST.get("patient_id"))
+    link_referral_to_patient(referral, patient, staff=request.user)
+    messages.success(request, f"Linked {referral.participant_name} to {patient.full_name} ({patient.gnh_id}).")
+    return redirect(f"{request.META.get('HTTP_REFERER') or '/outreach/camps/'}")
+
+
+@require_POST
+@role_required(Role.RECEPTIONIST, Role.NURSE, Role.SUPERVISOR, Role.ADMIN)
+def camp_referral_register(request: HttpRequest, pk: int) -> HttpResponse:
+    referral = get_object_or_404(CampReferral.objects.select_related("camp"), pk=pk)
+    if referral.linked_patient_id:
+        messages.info(request, f"Already linked to {referral.linked_patient.gnh_id}.")
+    else:
+        patient = register_referral_patient(referral, staff=request.user)
+        messages.success(request, f"Created patient record {patient.gnh_id} for {patient.full_name}.")
+    return redirect(f"{request.META.get('HTTP_REFERER') or '/outreach/camps/'}")
+
+
+@require_POST
+@role_required(Role.RECEPTIONIST, Role.NURSE, Role.SUPERVISOR, Role.ADMIN)
+def camp_referral_status(request: HttpRequest, pk: int) -> HttpResponse:
+    referral = get_object_or_404(CampReferral.objects.select_related("camp", "linked_patient"), pk=pk)
+    new_status = request.POST.get("status", "").strip()
+    if new_status in ReferralStatus.values:
+        set_referral_status(referral, new_status, staff=request.user)
+        messages.success(request, f"Updated {referral.participant_name} to {ReferralStatus(new_status).label}.")
+    return redirect(f"{request.META.get('HTTP_REFERER') or '/outreach/camps/'}")
 
 
 @role_required(Role.RECEPTIONIST, Role.NURSE, Role.SUPERVISOR, Role.ADMIN)

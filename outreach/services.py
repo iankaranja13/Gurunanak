@@ -8,7 +8,10 @@ from django.utils import timezone
 
 from core import settings_store
 from core.audit import log
-from outreach.models import ContactAttempt, FollowUp, FollowUpStatus, Outcome
+from identity.models import Patient
+from identity.resolver import PersonFields, search_live_matches
+from identity.services import create_patient
+from outreach.models import CampReferral, ContactAttempt, FollowUp, FollowUpStatus, Outcome, ReferralStatus
 
 
 @dataclass(frozen=True)
@@ -128,3 +131,78 @@ def resolve_escalation(follow_up: FollowUp, *, staff, note: str = "") -> FollowU
         note=note.strip(),
     )
     return follow_up
+
+
+def referral_candidates(referral: CampReferral, limit: int = 3):
+    """Find possible existing Patients matching a camp referral via identity.resolver."""
+    if referral.linked_patient_id:
+        return []
+    parts = referral.participant_name.split()
+    first = parts[0] if parts else ""
+    last = parts[-1] if len(parts) > 1 else ""
+    middle = " ".join(parts[1:-1]) if len(parts) > 2 else ""
+    query = PersonFields(
+        first_name=first,
+        middle_name=middle,
+        last_name=last,
+        date_of_birth=referral.participant_dob,
+        phone=referral.participant_phone,
+    )
+    return search_live_matches(query, limit=limit)
+
+
+@transaction.atomic
+def link_referral_to_patient(referral: CampReferral, patient: Patient, *, staff) -> CampReferral:
+    referral.linked_patient = patient
+    referral.save(update_fields=["linked_patient"])
+    log(
+        staff,
+        "outreach.camp_referral.linked",
+        obj=referral,
+        camp=referral.camp.name,
+        patient_gnh_id=patient.gnh_id,
+    )
+    return referral
+
+
+@transaction.atomic
+def register_referral_patient(referral: CampReferral, *, staff) -> Patient:
+    parts = referral.participant_name.split()
+    first = parts[0] if parts else referral.participant_name
+    last = parts[-1] if len(parts) > 1 else "Unknown"
+    middle = " ".join(parts[1:-1]) if len(parts) > 2 else ""
+    patient = create_patient(
+        created_by=staff,
+        first_name=first[:80],
+        middle_name=middle[:80],
+        last_name=last[:80],
+        date_of_birth=referral.participant_dob,
+        phone=referral.participant_phone,
+    )
+    referral.linked_patient = patient
+    referral.save(update_fields=["linked_patient"])
+    log(
+        staff,
+        "outreach.camp_referral.registered",
+        obj=referral,
+        camp=referral.camp.name,
+        patient_gnh_id=patient.gnh_id,
+    )
+    return patient
+
+
+@transaction.atomic
+def set_referral_status(referral: CampReferral, status: str, *, staff) -> CampReferral:
+    if status not in ReferralStatus.values:
+        raise ValueError(f"Unknown referral status {status!r}")
+    referral.status = status
+    referral.save(update_fields=["status"])
+    log(
+        staff,
+        "outreach.camp_referral.status",
+        obj=referral,
+        camp=referral.camp.name,
+        status=status,
+        patient_gnh_id=referral.linked_patient.gnh_id if referral.linked_patient_id else "",
+    )
+    return referral

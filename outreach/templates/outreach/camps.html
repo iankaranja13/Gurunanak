@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% block title %}Health camps{% endblock %}
+{% block content %}
+<div class="max-w-6xl mx-auto space-y-6">
+  <div class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-bold tracking-tight text-slate-900">Health camps &amp; referrals</h1>
+      <p class="text-sm text-slate-500 mt-0.5">
+        Match camp referrals to existing patient records via the resolver, issue GNH IDs, and book hospital clinic follow-ups.
+      </p>
+    </div>
+    {% if selected_camp %}
+      <span class="inline-flex items-center gap-1.5 rounded-full bg-white border border-slate-200 px-3 py-1.5 text-xs text-slate-600 shadow-xs">
+        <i data-lucide="map-pin" class="size-3.5 text-brand" aria-hidden="true"></i>
+        {{ selected_camp.place }} · {{ selected_camp.date|date:"d M Y" }}
+      </span>
+    {% endif %}
+  </div>
+
+  {# Camp selector tabs #}
+  {% if camps %}
+    <div class="flex flex-wrap gap-2">
+      {% for camp in camps %}
+        <a
+          href="{% url 'outreach:camps' %}?camp={{ camp.pk }}"
+          class="rounded-xl px-4 py-2 text-xs font-semibold transition {% if selected_camp and camp.pk == selected_camp.pk %}bg-brand text-white shadow-xs{% else %}bg-white border border-slate-200 text-slate-700 hover:bg-slate-50{% endif %}"
+        >
+          {{ camp.name }} <span class="opacity-75 font-normal">({{ camp.date|date:"d M" }})</span>
+        </a>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  {# Status summary & filter pills #}
+  <div class="flex flex-wrap items-center gap-2 text-xs">
+    <a href="{% url 'outreach:camps' %}?camp={{ selected_camp.pk }}&status=all" class="rounded-xl px-3.5 py-2 font-medium transition {% if status_filter == 'all' %}bg-slate-900 text-white{% else %}bg-white border border-slate-200 text-slate-600 hover:bg-slate-50{% endif %}">
+      All ({{ counts.all }})
+    </a>
+    <a href="{% url 'outreach:camps' %}?camp={{ selected_camp.pk }}&status=waiting" class="rounded-xl px-3.5 py-2 font-medium transition {% if status_filter == 'waiting' %}bg-amber-600 text-white{% else %}bg-white border border-slate-200 text-slate-600 hover:bg-slate-50{% endif %}">
+      Waiting ({{ counts.waiting }})
+    </a>
+    <a href="{% url 'outreach:camps' %}?camp={{ selected_camp.pk }}&status=booked" class="rounded-xl px-3.5 py-2 font-medium transition {% if status_filter == 'booked' %}bg-emerald-600 text-white{% else %}bg-white border border-slate-200 text-slate-600 hover:bg-slate-50{% endif %}">
+      Booked ({{ counts.booked }})
+    </a>
+    <a href="{% url 'outreach:camps' %}?camp={{ selected_camp.pk }}&status=unreachable" class="rounded-xl px-3.5 py-2 font-medium transition {% if status_filter == 'unreachable' %}bg-red-600 text-white{% else %}bg-white border border-slate-200 text-slate-600 hover:bg-slate-50{% endif %}">
+      Unreachable ({{ counts.unreachable }})
+    </a>
+  </div>
+
+  {# Referral cards #}
+  {% if not rows %}
+    <div class="rounded-2xl bg-white border border-slate-200 p-10 text-center text-sm text-slate-500">
+      No camp referrals in this filter.
+    </div>
+  {% else %}
+    <div class="space-y-4">
+      {% for row in rows %}
+        {% with r=row.referral %}
+        <div class="rounded-2xl bg-white border border-slate-200 shadow-sm p-5 space-y-3">
+          <div class="flex flex-wrap items-start justify-between gap-4">
+            <div class="space-y-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <h2 class="text-base font-semibold text-slate-900">{{ r.participant_name }}</h2>
+                {% if r.linked_patient %}
+                  <span class="font-mono text-xs font-medium text-brand bg-brand/10 px-2 py-0.5 rounded">{{ r.linked_patient.gnh_id }}</span>
+                {% else %}
+                  <span class="rounded-full bg-slate-100 border border-slate-200 px-2 py-0.5 text-[11px] text-slate-600">Unlinked</span>
+                {% endif %}
+                <span class="rounded-full px-2.5 py-0.5 text-xs font-medium
+                  {% if r.status == 'booked' %}bg-emerald-50 text-emerald-800 border border-emerald-200
+                  {% elif r.status == 'unreachable' %}bg-red-50 text-red-700 border border-red-200
+                  {% else %}bg-amber-50 text-amber-800 border border-amber-200{% endif %}">
+                  {{ r.get_status_display }}
+                </span>
+              </div>
+              <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
+                <span class="font-mono"><i data-lucide="phone" class="inline size-3.5 text-slate-400 mr-1" aria-hidden="true"></i>{{ r.participant_phone|default:"No phone" }}</span>
+                {% if r.participant_dob %}<span>DOB: {{ r.participant_dob|date:"d M Y" }}</span>{% endif %}
+                {% if r.referred_to %}<span>Clinic: <strong class="text-slate-800">{{ r.referred_to.name }}</strong></span>{% endif %}
+                <span>Reason: {{ r.reason }}</span>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              {% if r.linked_patient %}
+                <a href="{% url 'frontdesk:bookings' %}?patient={{ r.linked_patient.gnh_id }}" class="inline-flex items-center gap-1.5 rounded-xl bg-brand hover:bg-brand-azure px-3 py-1.5 text-xs font-semibold text-white transition">
+                  <i data-lucide="calendar-plus" class="size-3.5" aria-hidden="true"></i>Book clinic slot
+                </a>
+              {% else %}
+                <form method="post" action="{% url 'outreach:camp_referral_register' r.pk %}">
+                  {% csrf_token %}
+                  <button type="submit" class="inline-flex items-center gap-1.5 rounded-xl border border-brand/30 bg-brand/5 hover:bg-brand text-brand hover:text-white px-3 py-1.5 text-xs font-semibold transition cursor-pointer">
+                    <i data-lucide="user-plus" class="size-3.5" aria-hidden="true"></i>Create GNH ID
+                  </button>
+                </form>
+              {% endif %}
+
+              <form method="post" action="{% url 'outreach:camp_referral_status' r.pk %}" class="inline-flex items-center gap-1">
+                {% csrf_token %}
+                <select name="status" onchange="this.form.submit()" class="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 cursor-pointer">
+                  {% for val, label in statuses %}
+                    <option value="{{ val }}" {% if r.status == val %}selected{% endif %}>{{ label }}</option>
+                  {% endfor %}
+                </select>
+              </form>
+            </div>
+          </div>
+
+          {% if not r.linked_patient and row.candidates %}
+            <div class="rounded-xl bg-brand/[0.03] border border-brand/20 p-3 space-y-2">
+              <div class="text-[11px] font-semibold uppercase tracking-wider text-brand">Possible existing patient matches</div>
+              <div class="flex flex-wrap gap-2">
+                {% for patient, match in row.candidates %}
+                  <form method="post" action="{% url 'outreach:camp_referral_link' r.pk %}" class="inline-flex items-center gap-2 rounded-lg bg-white border border-slate-200 px-3 py-1.5 text-xs">
+                    {% csrf_token %}
+                    <input type="hidden" name="patient_id" value="{{ patient.pk }}">
+                    <span class="font-medium text-slate-900">{{ patient.full_name }}</span>
+                    <span class="font-mono text-brand">{{ patient.gnh_id }}</span>
+                    <span class="text-slate-500">({{ match.score }}/100)</span>
+                    <button type="submit" class="ml-1 rounded bg-brand hover:bg-brand-azure px-2 py-0.5 text-[11px] font-semibold text-white cursor-pointer">Link</button>
+                  </form>
+                {% endfor %}
+              </div>
+            </div>
+          {% endif %}
+        </div>
+        {% endwith %}
+      {% endfor %}
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

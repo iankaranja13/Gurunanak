@@ -1,98 +1,111 @@
-{# One bed. Expects `card` (clinical.ward.BedCard) and `board`. Diagnosis only exists for clinical viewers. #}
+{# OpenMRS O3-inspired compact bed card. Clicking opens the slide-over Ward Patient drawer. #}
 {% if not card.occupied %}
-  <article id="bed-{{ card.bed }}" class="h-full rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/60 p-4 flex items-center gap-3 text-slate-500" aria-label="Bed {{ card.bed }}, free">
-    <span class="rounded-lg bg-white border border-slate-200 px-2.5 py-1 font-bold text-slate-600 k-tabular">{{ card.bed }}</span>
-    <span class="text-sm">Free bed</span>
+  <article
+    id="bed-{{ card.bed }}"
+    {% if can_manage_beds %}@click="selectedBed = null; showShiftDrawer = false; showAdmitDrawer = true; admitBed = '{{ card.bed }}'"{% endif %}
+    class="rounded-sm border border-dashed border-slate-300 bg-white/70 p-3.5 flex items-center justify-between gap-2 text-slate-500 {% if can_manage_beds %}hover:border-brand-azure hover:bg-white cursor-pointer transition{% endif %}"
+    aria-label="Bed {{ card.bed }}, free"
+  >
+    <div class="flex items-center gap-2.5">
+      <span class="rounded-full bg-slate-200 text-slate-700 px-2.5 py-0.5 text-xs font-bold k-tabular">{{ card.bed }}</span>
+      <span class="text-xs font-medium">Free bed</span>
+    </div>
+    {% if can_manage_beds %}
+      <span class="text-xs font-semibold text-brand-azure">+ Admit</span>
+    {% endif %}
   </article>
 {% else %}
 {% with level=card.score.level %}
-<article id="bed-{{ card.bed }}" aria-labelledby="bed-{{ card.bed }}-name"
-  class="h-full flex flex-col overflow-hidden rounded-2xl bg-white shadow-sm transition
-         {% if card.has_same_ward_alert %}border-[3px] border-red-700 shadow-red-900/10 shadow-lg
-         {% elif level == 'amber' %}border-2 border-amber-400
-         {% else %}border border-slate-200 hover:shadow-md{% endif %}">
-
-  {# --- same-name banner: on BOTH cards, shows the OTHER patient's identity --- #}
+<article
+  id="bed-{{ card.bed }}"
+  aria-labelledby="bed-{{ card.bed }}-name"
+  @click="selectedBed = (selectedBed === '{{ card.bed }}' ? null : '{{ card.bed }}'); showShiftDrawer = false; showAdmitDrawer = false"
+  :class="selectedBed === '{{ card.bed }}' ? 'ring-2 ring-brand-azure border-brand-azure shadow-md' : '{% if card.has_same_ward_alert %}border-red-600 ring-1 ring-red-600/30{% elif level == 'amber' %}border-amber-400{% else %}border-slate-200 hover:border-brand-azure/60{% endif %}'"
+  class="h-full flex flex-col overflow-hidden rounded-sm border bg-white shadow-xs transition cursor-pointer select-none"
+>
+  {# Compact same-name alert banner on BOTH matching cards #}
   {% for alert in card.alerts %}
     {% if alert.same_ward %}
-      <div class="k-stripes-red text-white px-4 py-2.5" role="note">
-        <p class="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider">
-          <i data-lucide="octagon-alert" class="size-4" aria-hidden="true"></i>Same-name alert
-        </p>
-        <p class="mt-1 text-sm leading-snug">
-          <strong class="font-bold">{{ alert.other.name }}</strong>
-          <span class="font-mono">{{ alert.other.gnh_id }}</span><br>
-          {{ alert.other.age }} · Bed <strong>{{ alert.bed }}</strong> · {{ alert.doctor }}
-        </p>
+      <div class="bg-red-700 text-white px-3.5 py-1.5 text-xs flex items-center justify-between gap-2" role="note">
+        <span class="inline-flex items-center gap-1.5 font-bold uppercase tracking-wide">
+          <i data-lucide="octagon-alert" class="size-3.5 shrink-0" aria-hidden="true"></i>Same-name alert
+        </span>
+        <span class="truncate text-red-100">
+          vs <strong>{{ alert.other.name }}</strong> ({{ alert.bed }})
+        </span>
       </div>
     {% else %}
-      <div class="k-stripes-amber text-amber-950 px-4 py-2 border-b border-amber-300" role="note">
-        <p class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider">
-          <i data-lucide="triangle-alert" class="size-4" aria-hidden="true"></i>Similar name on {{ alert.ward }}
-        </p>
-        <p class="mt-0.5 text-sm"><strong>{{ alert.other.name }}</strong> <span class="font-mono text-xs">{{ alert.other.gnh_id }}</span> · {{ alert.other.age }} · Bed {{ alert.bed }} · {{ alert.doctor }}</p>
+      <div class="bg-amber-100 text-amber-950 px-3.5 py-1.5 text-xs border-b border-amber-200 flex items-center justify-between gap-2" role="note">
+        <span class="inline-flex items-center gap-1 font-semibold">
+          <i data-lucide="triangle-alert" class="size-3.5 shrink-0 text-amber-700" aria-hidden="true"></i>Similar name on {{ alert.ward }}
+        </span>
+        <span class="truncate text-amber-900">{{ alert.other.name }} ({{ alert.bed }})</span>
       </div>
     {% endif %}
   {% endfor %}
 
-  <div class="p-4 flex-1 flex flex-col gap-3">
-    <div class="flex items-center justify-between gap-3">
-      <span class="rounded-lg px-2.5 py-1 font-black k-tabular text-lg leading-tight
-                   {% if card.has_same_ward_alert %}bg-red-700 text-white{% else %}bg-brand text-white{% endif %}"><span class="sr-only">Bed </span>{{ card.bed }}</span>
-      {% include "clinical/_score_badge.html" with score=card.score %}
-    </div>
-    <div>
-      <h3 id="bed-{{ card.bed }}-name" class="text-xl font-bold leading-tight tracking-tight text-slate-900">{{ card.patient.name }}</h3>
-      <p class="font-mono text-sm text-slate-600 mt-0.5">{{ card.patient.gnh_id }}</p>
+  {# Main OpenMRS O3-style card body #}
+  <div class="p-3.5 flex-1 flex flex-col gap-2">
+    <div class="flex flex-wrap items-center gap-1.5">
+      <span class="rounded-full px-2.5 py-0.5 text-xs font-bold k-tabular text-white {% if card.has_same_ward_alert %}bg-red-700{% else %}bg-brand-azure{% endif %}">
+        <span class="sr-only">Bed </span>{{ card.bed }}
+      </span>
+      <h3 id="bed-{{ card.bed }}-name" class="text-sm font-semibold text-slate-900 leading-snug">{{ card.patient.name }}</h3>
+      <span class="rounded-full bg-slate-200/80 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-800">{{ card.patient.gnh_id }}</span>
     </div>
 
-    <dl class="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-      <div><dt class="text-xs text-slate-500">Age · sex</dt><dd class="font-medium">{{ card.patient.age }} · {{ card.patient.sex }}</dd></div>
-      <div><dt class="text-xs text-slate-500">Doctor</dt><dd class="font-medium truncate">{{ card.doctor }}</dd></div>
-      <div><dt class="text-xs text-slate-500">Ward</dt><dd class="font-medium">{{ board.ward.name }}</dd></div>
-      <div><dt class="text-xs text-slate-500">Admitted</dt><dd class="font-medium">{{ card.admitted_at|date:"j M, H:i" }}</dd></div>
-      {% if card.diagnosis is not None %}
-        <div class="col-span-2 rounded-lg bg-slate-50 px-3 py-2">
-          <dt class="text-xs text-slate-500 flex items-center gap-1"><i data-lucide="stethoscope" class="size-3" aria-hidden="true"></i>Diagnosis</dt>
-          <dd class="font-medium">{{ card.diagnosis }}</dd>
-        </div>
-      {% endif %}
-    </dl>
+    <div class="text-xs text-slate-600 leading-relaxed space-y-0.5">
+      <p>
+        · {{ card.patient.sex }} · {{ card.patient.age }} · Admitted: {{ card.admitted_at|date:"j M, H:i" }}
+      </p>
+      <p class="truncate">
+        · Doctor: <span class="text-slate-800">{{ card.doctor }}</span>
+        {% if card.diagnosis is not None and card.diagnosis %}
+          · <span class="text-slate-700">{{ card.diagnosis }}</span>
+        {% endif %}
+      </p>
+    </div>
 
     {% if card.linked_records %}
-      <p class="inline-flex w-fit items-center gap-1.5 rounded-full bg-brand/10 text-brand text-xs font-medium px-2.5 py-1">
-        <i data-lucide="link-2" class="size-3.5" aria-hidden="true"></i>Linked to {{ card.linked_records }} other record{{ card.linked_records|pluralize }}
-      </p>
-    {% endif %}
-
-    <details class="group mt-auto rounded-xl border border-slate-200 bg-slate-50/70 text-sm open:bg-white">
-      <summary class="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 font-medium text-slate-700 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-azure">
-        <span class="inline-flex items-center gap-1.5"><i data-lucide="info" class="size-4" aria-hidden="true"></i>Why this score</span>
-        <span class="text-xs text-slate-500 k-tabular">{{ card.score.total }} pts <i data-lucide="chevron-down" class="inline size-3.5 transition group-open:rotate-180" aria-hidden="true"></i></span>
-      </summary>
-      <div class="px-3 pb-3">
-        {% if card.score.factors %}
-          <ul class="divide-y divide-slate-100">
-            {% for factor in card.score.factors %}
-              <li class="py-2 flex items-start justify-between gap-3">
-                <div><div class="font-medium text-slate-800">{{ factor.label }}</div><div class="text-xs text-slate-500">{{ factor.detail }}</div></div>
-                <span class="shrink-0 font-mono text-xs font-semibold rounded bg-slate-100 px-1.5 py-0.5">+{{ factor.points }}</span>
-              </li>
-            {% endfor %}
-          </ul>
-        {% else %}
-          <p class="py-2 text-slate-600">No identity risks found for this patient.</p>
-        {% endif %}
-        <p class="mt-1 text-[11px] text-slate-500">Total {{ card.score.total }}. Review recommended from {{ card.score.amber_at }}, immediate attention from {{ card.score.red_at }}. Rules, not AI.</p>
+      <div class="pt-0.5">
+        <span class="inline-flex items-center gap-1 rounded-full bg-brand/8 px-2 py-0.5 text-[11px] font-medium text-brand">
+          <i data-lucide="link-2" class="size-3" aria-hidden="true"></i>{{ card.linked_records }} linked record{{ card.linked_records|pluralize }}
+        </span>
       </div>
-    </details>
-
-    {% if board.shows_clinical %}
-      <a href="{% url 'clinical:chart_detail' card.patient.gnh_id %}" class="inline-flex items-center justify-center gap-1.5 rounded-xl border border-brand/30 px-3 py-2 text-sm font-medium text-brand hover:bg-brand hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-azure">
-        <i data-lucide="file-heart" class="size-4" aria-hidden="true"></i>Open chart
-      </a>
     {% endif %}
   </div>
+
+  {# OpenMRS O3-style dark charcoal bottom status bar for pending labs / safety risk #}
+  {% with lab_count=0 %}
+    {% for gid, cnt in pending_labs_by_gnh.items %}{% if gid == card.patient.gnh_id %}
+      <div class="bg-[#262626] text-white px-3.5 py-2 text-xs flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <i data-lucide="hourglass" class="size-3.5 text-slate-300" aria-hidden="true"></i>
+          <span class="text-slate-400">:</span>
+          <span class="inline-flex items-center gap-1.5 font-medium">
+            <span class="size-4 rounded-full bg-red-600 grid place-items-center"><i data-lucide="flask-conical" class="size-2.5 text-white" aria-hidden="true"></i></span>
+            {{ cnt }} Lab{{ cnt|pluralize }}
+          </span>
+        </div>
+        {% if level == 'red' %}
+          <span class="rounded bg-red-600/90 px-1.5 py-0.5 text-[10px] font-semibold">Risk {{ card.score.total }}</span>
+        {% elif level == 'amber' %}
+          <span class="rounded bg-amber-500/90 text-slate-950 px-1.5 py-0.5 text-[10px] font-semibold">Risk {{ card.score.total }}</span>
+        {% else %}
+          <span class="text-[11px] text-slate-400">Details →</span>
+        {% endif %}
+      </div>
+    {% endif %}{% endfor %}
+  {% endwith %}
+  {% if card.patient.gnh_id not in pending_labs_by_gnh and level != 'green' %}
+    <div class="bg-[#262626] text-white px-3.5 py-2 text-xs flex items-center justify-between gap-2">
+      <span class="inline-flex items-center gap-1.5 font-medium">
+        <i data-lucide="{% if level == 'red' %}octagon-alert{% else %}triangle-alert{% endif %}" class="size-3.5 {% if level == 'red' %}text-red-400{% else %}text-amber-400{% endif %}" aria-hidden="true"></i>
+        {{ card.score.label }} ({{ card.score.total }} pts)
+      </span>
+      <span class="text-[11px] text-slate-400">Inspect →</span>
+    </div>
+  {% endif %}
 </article>
 {% endwith %}
 {% endif %}

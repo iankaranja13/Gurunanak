@@ -11,8 +11,8 @@ from importlib import import_module
 
 from django.urls import NoReverseMatch, reverse
 
-APPS_WITH_NAV = ["identity", "clinical", "frontdesk", "outreach", "pharmacy", "staffing", "core"]
-SECTIONS = ["Home", "Tier 1", "Tier 2", "Admin"]
+APPS_WITH_NAV = ["identity", "frontdesk", "clinical", "outreach", "staffing", "pharmacy", "core"]
+SECTIONS = ["Home", "Front Desk", "Clinical Care", "Outreach", "Operations", "Admin & Quality"]
 
 
 @dataclass(frozen=True)
@@ -21,7 +21,7 @@ class NavItem:
     url_name: str  # namespaced, e.g. "identity:register"
     icon: str  # lucide icon name, e.g. "user-plus"
     roles: frozenset[str] = field(default_factory=frozenset)  # empty = every role
-    section: str = "Tier 1"  # one of SECTIONS
+    section: str = "Front Desk"  # one of SECTIONS
     order: int = 100
     enabled: bool = True
 
@@ -45,6 +45,13 @@ def items_for(user) -> list[tuple[NavItem, str]]:
 
 
 NAV_ITEMS = [
-    NavItem("Home", "core:home", "layout-dashboard", section="Home", order=0),
-    NavItem("Audit log", "core:audit_log", "scroll-text", roles=frozenset({"admin", "supervisor"}), section="Admin"),
+    NavItem("Dashboard", "core:home", "layout-dashboard", section="Home", order=0),
+    NavItem(
+        "Audit log",
+        "core:audit_log",
+        "scroll-text",
+        roles=frozenset({"admin", "supervisor"}),
+        section="Admin & Quality",
+        order=30,
+    ),
 ]

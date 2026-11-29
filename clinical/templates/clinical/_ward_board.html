@@ -1,4 +1,4 @@
-{# Ward board fragment — swapped by HTMX when the ward tab changes. Owner: Mike. #}
+{# Ward board fragment — OpenMRS O3-inspired layout with slide-over Ward Patient drawer. #}
 {% if not board %}
   <div class="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
     <i data-lucide="bed-double" class="size-8 mx-auto text-slate-400 mb-3" aria-hidden="true"></i>
@@ -7,163 +7,353 @@
   </div>
 {% else %}
 
-{# ------------------------------------------------------------------ header #}
-<header class="flex flex-wrap items-end justify-between gap-4 mb-5">
-  <div>
-    <p class="text-xs font-semibold uppercase tracking-widest text-brand">Ward board · {{ board.ward.department.name }}</p>
-    <h1 class="text-3xl font-bold tracking-tight text-slate-900">{{ board.ward.name }}</h1>
-    <p class="text-sm text-slate-500 mt-0.5">
-      As of {{ board.generated_at|date:"D j M, H:i" }}
-      {% if not board.shows_clinical %}· <span class="inline-flex items-center gap-1"><i data-lucide="eye-off" class="size-3.5" aria-hidden="true"></i>Diagnoses hidden for your role</span>{% endif %}
-    </p>
-  </div>
-  <dl class="grid w-full sm:w-auto grid-cols-3 sm:grid-cols-5 gap-2 text-center k-tabular">
-    <div class="rounded-xl bg-white border border-slate-200 px-4 py-2">
-      <dt class="text-[11px] uppercase tracking-wide text-slate-500">Occupied</dt>
-      <dd class="text-xl font-semibold">{{ board.counts.occupied }}<span class="text-slate-400 text-sm font-normal">/{{ board.counts.beds }}</span></dd>
+<div
+  x-data="{ selectedBed: null, showShiftDrawer: false, showAdmitDrawer: false, admitBed: '' }"
+  class="-m-6 min-h-[calc(100vh-2rem)] bg-[#f4f4f4] flex flex-col"
+>
+  {# ---------------------------------------------------- OpenMRS O3 top bar #}
+  <header class="bg-white border-b border-slate-200 px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+    <div class="flex flex-wrap items-baseline gap-3">
+      <h1 class="text-2xl font-normal tracking-tight text-slate-900">{{ board.ward.name }}</h1>
+      <span class="text-xs text-slate-500">
+        {{ board.ward.department.name }} · As of {{ board.generated_at|date:"D j M, H:i" }}
+        {% if not board.shows_clinical %}· <span class="inline-flex items-center gap-1"><i data-lucide="eye-off" class="size-3" aria-hidden="true"></i>Diagnoses hidden</span>{% endif %}
+      </span>
     </div>
-    <div class="rounded-xl bg-white border border-slate-200 px-4 py-2">
-      <dt class="text-[11px] uppercase tracking-wide text-slate-500">Free beds</dt>
-      <dd class="text-xl font-semibold">{{ board.counts.free }}</dd>
-    </div>
-    <div class="rounded-xl border px-4 py-2 {% if board.counts.red %}bg-red-50 border-red-300 text-red-800{% else %}bg-white border-slate-200{% endif %}">
-      <dt class="text-[11px] uppercase tracking-wide {% if board.counts.red %}text-red-700{% else %}text-slate-500{% endif %} flex items-center justify-center gap-1"><i data-lucide="octagon-alert" class="size-3" aria-hidden="true"></i>Immediate</dt>
-      <dd class="text-xl font-semibold">{{ board.counts.red }}</dd>
-    </div>
-    <div class="rounded-xl border px-4 py-2 {% if board.counts.amber %}bg-amber-50 border-amber-300 text-amber-900{% else %}bg-white border-slate-200{% endif %}">
-      <dt class="text-[11px] uppercase tracking-wide {% if board.counts.amber %}text-amber-800{% else %}text-slate-500{% endif %} flex items-center justify-center gap-1"><i data-lucide="triangle-alert" class="size-3" aria-hidden="true"></i>Review</dt>
-      <dd class="text-xl font-semibold">{{ board.counts.amber }}</dd>
-    </div>
-    <div class="rounded-xl bg-white border border-slate-200 px-4 py-2">
-      <dt class="text-[11px] uppercase tracking-wide text-slate-500 flex items-center justify-center gap-1"><i data-lucide="shield-check" class="size-3" aria-hidden="true"></i>Low risk</dt>
-      <dd class="text-xl font-semibold">{{ board.counts.green }}</dd>
-    </div>
-  </dl>
-</header>
 
-{# ------------------------------------------------------------------ ward tabs #}
-<nav aria-label="Wards" class="mb-5 -mx-1 overflow-x-auto">
-  <ul class="flex gap-2 px-1 pb-1">
-    {% for tab in board.tabs %}
-      <li>
-        <a href="?ward={{ tab.pk }}"
-           hx-get="?ward={{ tab.pk }}" hx-target="#ward-board" hx-push-url="true"
-           {% if tab.pk == board.ward.pk %}aria-current="page"{% endif %}
-           class="flex items-center gap-2 whitespace-nowrap rounded-full border px-4 py-2 text-sm font-medium transition
-                  focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-azure focus-visible:ring-offset-2
-                  {% if tab.pk == board.ward.pk %}bg-brand text-white border-brand shadow-sm{% else %}bg-white text-slate-700 border-slate-200 hover:border-brand hover:text-brand{% endif %}">
-          {{ tab.name }}
-          <span class="k-tabular text-xs {% if tab.pk == board.ward.pk %}text-white/80{% else %}text-slate-400{% endif %}">{{ tab.occupied }}/{{ tab.beds }}</span>
-          {% if tab.alerts %}
-            <span class="inline-flex items-center gap-1 rounded-full bg-red-600 text-white text-xs px-2 py-0.5 ring-2 ring-white">
-              <i data-lucide="octagon-alert" class="size-3" aria-hidden="true"></i>{{ tab.alerts }}<span class="sr-only"> same-name alert{{ tab.alerts|pluralize }}</span>
-            </span>
-          {% endif %}
-        </a>
-      </li>
-    {% endfor %}
-  </ul>
-</nav>
-
-{# ------------------------------------------------------------------ hero alert #}
-{% if board.pairs %}
-<section role="alert" aria-labelledby="ward-alert-title" class="mb-6 overflow-hidden rounded-2xl border-2 border-red-700 bg-white shadow-lg shadow-red-900/10">
-  <div class="k-stripes-red text-white px-5 py-3 flex flex-wrap items-center gap-3">
-    <span class="grid place-items-center size-9 rounded-full bg-white text-red-700 k-pulse"><i data-lucide="octagon-alert" class="size-5" aria-hidden="true"></i></span>
-    <div class="flex-1 min-w-[14rem]">
-      <h2 id="ward-alert-title" class="text-base sm:text-lg font-extrabold uppercase tracking-wide">Patient safety alert: similar names on {{ board.ward.name }}</h2>
-      <p class="text-sm text-red-50">Check name <strong>and</strong> Patient ID on the wristband before every medicine, sample or procedure.</p>
-    </div>
-    <span class="rounded-full bg-white/15 border border-white/40 px-3 py-1 text-sm font-semibold">{{ board.pairs|length }} pair{{ board.pairs|pluralize }}</span>
-  </div>
-  <ul class="divide-y divide-red-100">
-    {% for pair in board.pairs %}
-      <li class="p-4 sm:p-5 bg-red-50/60">
-        <p class="mb-3 inline-flex items-center gap-1.5 rounded-full bg-red-100 text-red-800 text-xs font-semibold px-2.5 py-1">
-          <i data-lucide="users" class="size-3.5" aria-hidden="true"></i>{{ pair.match.reason }} · {{ pair.match.similarity }}% name similarity
-        </p>
-        <div class="grid gap-3 md:grid-cols-[1fr_auto_1fr] items-stretch">
-          {% include "clinical/_alert_patient.html" with card=pair.a %}
-          <div class="hidden md:grid place-items-center text-red-700" aria-hidden="true">
-            <span class="grid place-items-center size-10 rounded-full border-2 border-red-300 bg-white font-black text-lg">≠</span>
-          </div>
-          {% include "clinical/_alert_patient.html" with card=pair.b %}
+    <div class="flex flex-wrap items-center gap-5">
+      <dl class="flex flex-wrap items-center gap-5 text-sm k-tabular">
+        <div class="flex items-baseline gap-1.5">
+          <dt class="text-xs text-slate-500">Patients</dt>
+          <dd class="text-lg font-semibold text-slate-900">{{ board.counts.occupied }}</dd>
         </div>
-      </li>
-    {% endfor %}
-  </ul>
-</section>
-{% endif %}
+        <div class="flex items-baseline gap-1.5">
+          <dt class="text-xs text-slate-500">Free beds</dt>
+          <dd class="text-lg font-semibold text-slate-900">{{ board.counts.free }}</dd>
+        </div>
+        <div class="flex items-baseline gap-1.5">
+          <dt class="text-xs text-slate-500">Total beds</dt>
+          <dd class="text-lg font-semibold text-slate-900">{{ board.counts.beds }}</dd>
+        </div>
+        <div class="flex items-baseline gap-1.5">
+          <dt class="text-xs {% if board.counts.red %}text-red-700 font-medium{% else %}text-slate-500{% endif %}">Alerts</dt>
+          <dd class="text-lg font-semibold {% if board.counts.red %}text-red-700{% else %}text-slate-900{% endif %}">{{ board.counts.red }}</dd>
+        </div>
+      </dl>
 
-<div class="grid gap-6 xl:grid-cols-[1fr_300px]">
-  {# ---------------------------------------------------------------- bed grid #}
-  <section aria-label="Beds on {{ board.ward.name }}">
-    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-      <h2 class="text-sm font-semibold uppercase tracking-wide text-slate-500">Beds</h2>
-      <ul class="flex flex-wrap gap-3 text-xs text-slate-600" aria-label="Safety score legend">
-        <li class="inline-flex items-center gap-1"><i data-lucide="octagon-alert" class="size-3.5 text-red-700" aria-hidden="true"></i>Immediate attention ({{ board.counts.red_at }}+ points)</li>
-        <li class="inline-flex items-center gap-1"><i data-lucide="triangle-alert" class="size-3.5 text-amber-600" aria-hidden="true"></i>Review recommended ({{ board.counts.amber_at }}+)</li>
-        <li class="inline-flex items-center gap-1"><i data-lucide="shield-check" class="size-3.5 text-emerald-700" aria-hidden="true"></i>Low risk</li>
-      </ul>
+      {# OpenMRS charcoal action bar #}
+      <div class="flex items-center gap-2">
+        {% if can_manage_beds and board.counts.free %}
+          <button
+            type="button"
+            @click="selectedBed = null; showShiftDrawer = false; showAdmitDrawer = !showAdmitDrawer"
+            class="inline-flex items-center gap-2 bg-brand hover:bg-brand-azure text-white px-3.5 py-2 text-xs font-medium transition cursor-pointer"
+          >
+            <i data-lucide="user-plus" class="size-3.5" aria-hidden="true"></i>
+            Admit patient
+          </button>
+        {% endif %}
+        <button
+          type="button"
+          @click="selectedBed = null; showAdmitDrawer = false; showShiftDrawer = !showShiftDrawer"
+          class="inline-flex items-center gap-3 bg-[#262626] hover:bg-[#393939] text-white px-3.5 py-2 text-xs font-medium transition cursor-pointer"
+        >
+          <span class="size-5 rounded-full bg-brand-azure grid place-items-center">
+            <i data-lucide="users-round" class="size-3 text-white" aria-hidden="true"></i>
+          </span>
+          <span>{{ board.on_shift|length }} on shift</span>
+          <span class="text-slate-400">Manage →</span>
+        </button>
+      </div>
     </div>
-    {% if board.counts.free %}
-      <div class="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-dashed border-slate-300 bg-white/60 px-3 py-2 text-sm" aria-label="Free beds">
-        <span class="inline-flex items-center gap-1.5 text-slate-500"><i data-lucide="bed-single" class="size-4" aria-hidden="true"></i>Free beds</span>
-        {% for card in board.cards %}{% if not card.occupied %}
-          <span id="bed-{{ card.bed }}" class="rounded-md border border-slate-200 bg-white px-2 py-0.5 font-semibold text-slate-600 k-tabular">{{ card.bed }}</span>
+  </header>
+
+  {# ------------------------------------------------------------ ward tabs #}
+  <nav aria-label="Wards" class="bg-white border-b border-slate-200 px-6 overflow-x-auto">
+    <ul class="flex gap-1">
+      {% for tab in board.tabs %}
+        <li>
+          <a href="?ward={{ tab.pk }}"
+             hx-get="?ward={{ tab.pk }}" hx-target="#ward-board" hx-push-url="true"
+             {% if tab.pk == board.ward.pk %}aria-current="page"{% endif %}
+             class="inline-flex items-center gap-2 whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-medium transition
+                    {% if tab.pk == board.ward.pk %}border-brand-azure text-slate-900{% else %}border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300{% endif %}">
+            {{ tab.name }}
+            <span class="k-tabular text-xs text-slate-400">{{ tab.occupied }}/{{ tab.beds }}</span>
+            {% if tab.alerts %}
+              <span class="inline-flex items-center gap-1 rounded-full bg-red-600 text-white text-[11px] font-semibold px-1.5 py-0.5">
+                {{ tab.alerts }}<span class="sr-only"> same-name alert{{ tab.alerts|pluralize }}</span>
+              </span>
+            {% endif %}
+          </a>
+        </li>
+      {% endfor %}
+    </ul>
+  </nav>
+
+  {# ---------------------------------------------------- main split canvas #}
+  <div class="flex-1 flex items-stretch min-h-0">
+    {# Left: Bed Grid + Safety Banner #}
+    <div class="flex-1 min-w-0 p-6 space-y-5">
+      {% if board.pairs %}
+      <section role="alert" aria-labelledby="ward-alert-title" class="overflow-hidden rounded-sm border-l-4 border-red-700 bg-white shadow-xs">
+        <div class="bg-red-700 text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5">
+            <i data-lucide="octagon-alert" class="size-4 shrink-0" aria-hidden="true"></i>
+            <div>
+              <h2 id="ward-alert-title" class="text-sm font-bold uppercase tracking-wide">Patient safety alert: similar names on {{ board.ward.name }}</h2>
+              <p class="text-xs text-red-100">Verify full name and Patient ID on the wristband before every medicine, sample, or procedure.</p>
+            </div>
+          </div>
+          <span class="rounded bg-white/15 px-2.5 py-0.5 text-xs font-semibold">{{ board.pairs|length }} pair{{ board.pairs|pluralize }}</span>
+        </div>
+        <div class="divide-y divide-red-100">
+          {% for pair in board.pairs %}
+            <div class="px-4 py-3 bg-red-50/50 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span class="font-semibold text-red-900">{{ pair.match.reason }} · {{ pair.match.similarity }}% similarity</span>
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" @click="selectedBed = '{{ pair.a.bed }}'" class="rounded bg-white border border-red-200 px-2.5 py-1 hover:border-red-500 cursor-pointer">
+                  <strong class="text-red-700">{{ pair.a.bed }}</strong> {{ pair.a.patient.name }} <span class="font-mono text-slate-500">{{ pair.a.patient.gnh_id }}</span>
+                </button>
+                <span class="font-bold text-red-700">≠</span>
+                <button type="button" @click="selectedBed = '{{ pair.b.bed }}'" class="rounded bg-white border border-red-200 px-2.5 py-1 hover:border-red-500 cursor-pointer">
+                  <strong class="text-red-700">{{ pair.b.bed }}</strong> {{ pair.b.patient.name }} <span class="font-mono text-slate-500">{{ pair.b.patient.gnh_id }}</span>
+                </button>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      </section>
+      {% endif %}
+
+      {# Occupied bed cards grid (3 cols, collapses to 2 when drawer is open) #}
+      <section aria-label="Beds on {{ board.ward.name }}">
+        <ul
+          :class="(selectedBed || showShiftDrawer || showAdmitDrawer) ? 'grid gap-3.5 sm:grid-cols-2' : 'grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3'"
+          class="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3"
+        >
+          {% for card in board.cards %}{% if card.occupied %}
+            <li>{% include "clinical/_bed_card.html" %}</li>
+          {% endif %}{% endfor %}
+          {% if not board.counts.occupied %}
+            <li class="col-span-full rounded-sm border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
+              No patients on this ward right now.
+            </li>
+          {% endif %}
+        </ul>
+      </section>
+
+      {# Compact Free Beds strip #}
+      {% if board.counts.free %}
+      <section aria-label="Free beds" class="pt-1">
+        <div class="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Free beds ({{ board.counts.free }})</div>
+        <div class="grid gap-2.5 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4">
+          {% for card in board.cards %}{% if not card.occupied %}
+            {% include "clinical/_bed_card.html" %}
+          {% endif %}{% endfor %}
+        </div>
+      </section>
+      {% endif %}
+    </div>
+
+    {# ---------------------------------- Right Slide-Over Drawer: Ward Patient #}
+    <aside
+      x-show="selectedBed"
+      x-cloak
+      class="w-full max-w-md shrink-0 bg-white border-l border-slate-200 shadow-xl flex flex-col"
+      aria-label="Ward patient details"
+    >
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-[#f4f4f4]">
+        <h2 class="text-sm font-semibold text-slate-900">Ward patient</h2>
+        <button type="button" @click="selectedBed = null" class="p-1 rounded hover:bg-slate-200 text-slate-500 cursor-pointer" aria-label="Close drawer">
+          <i data-lucide="x" class="size-4" aria-hidden="true"></i>
+        </button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto">
+        {% for card in board.cards %}{% if card.occupied %}
+        <div x-show="selectedBed === '{{ card.bed }}'" class="divide-y divide-slate-200">
+          {# Patient banner matching OpenMRS O3 drawer header #}
+          <div class="p-5 space-y-2 bg-white">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="rounded-full px-2.5 py-0.5 text-xs font-bold text-white {% if card.has_same_ward_alert %}bg-red-700{% else %}bg-brand-azure{% endif %}">{{ card.bed }}</span>
+              <span class="text-base font-semibold text-slate-900">{{ card.patient.name }}</span>
+              <span class="rounded-full bg-slate-200 px-2 py-0.5 font-mono text-xs font-semibold text-slate-800">{{ card.patient.gnh_id }}</span>
+            </div>
+            <p class="text-xs text-slate-500">
+              {{ card.patient.sex }} · {{ card.patient.age }} · Admitted: {{ card.admitted_at|date:"D j M, H:i" }} · {{ card.doctor }}
+            </p>
+          </div>
+
+          {# Safety & identity risk panel (OpenMRS vitals-style grid) #}
+          <div class="p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-semibold text-slate-900">Identity &amp; safety</h3>
+              <span class="text-xs text-slate-500">Rules, not AI</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5 text-xs">
+              <div class="p-2.5 rounded-sm border {% if card.score.level == 'red' %}border-red-500 bg-red-50 text-red-900{% elif card.score.level == 'amber' %}border-amber-400 bg-amber-50 text-amber-950{% else %}border-slate-200 bg-slate-50 text-slate-800{% endif %}">
+                <div class="text-[11px] opacity-75">Safety score</div>
+                <div class="mt-0.5 text-base font-bold">{{ card.score.total }} pts · {{ card.score.label }}</div>
+              </div>
+              <div class="p-2.5 rounded-sm border border-slate-200 bg-slate-50 text-slate-800">
+                <div class="text-[11px] text-slate-500">Linked records</div>
+                <div class="mt-0.5 text-base font-bold">{{ card.linked_records }}</div>
+              </div>
+            </div>
+
+            {% if card.score.factors %}
+              <ul class="space-y-1.5 text-xs pt-1">
+                {% for factor in card.score.factors %}
+                  <li class="flex items-start justify-between gap-2 rounded bg-slate-50 px-2.5 py-1.5">
+                    <div>
+                      <div class="font-medium text-slate-800">{{ factor.label }}</div>
+                      <div class="text-[11px] text-slate-500">{{ factor.detail }}</div>
+                    </div>
+                    <span class="font-mono font-semibold text-slate-700">+{{ factor.points }}</span>
+                  </li>
+                {% endfor %}
+              </ul>
+            {% endif %}
+          </div>
+
+          {# Clinical details (strictly gated by board.shows_clinical) #}
+          {% if board.shows_clinical %}
+          <div class="p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-semibold text-slate-900">Clinical care</h3>
+              <a href="{% url 'clinical:chart_detail' card.patient.gnh_id %}" class="text-xs font-medium text-brand-azure hover:underline">Open full chart →</a>
+            </div>
+            {% if card.diagnosis is not None %}
+              <div class="rounded-sm bg-slate-50 border border-slate-200 p-3 text-xs">
+                <div class="text-[11px] text-slate-500 mb-0.5">Working diagnosis</div>
+                <div class="font-medium text-slate-900">{{ card.diagnosis|default:"Not recorded" }}</div>
+              </div>
+            {% endif %}
+            <div class="flex flex-wrap gap-2">
+              <a href="{% url 'clinical:chart_detail' card.patient.gnh_id %}" class="flex-1 inline-flex items-center justify-center gap-1.5 rounded-sm bg-brand hover:bg-brand-azure px-3 py-2 text-xs font-semibold text-white transition">
+                <i data-lucide="file-heart" class="size-3.5" aria-hidden="true"></i>Open chart
+              </a>
+              <a href="{% url 'clinical:lab_status' %}?q={{ card.patient.gnh_id }}" class="inline-flex items-center justify-center gap-1.5 rounded-sm border border-slate-300 bg-white hover:bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition">
+                <i data-lucide="flask-conical" class="size-3.5" aria-hidden="true"></i>Labs
+              </a>
+            </div>
+          </div>
+          {% endif %}
+
+          {# Discharge & schedule follow-up #}
+          {% if can_manage_beds and card.admission_id %}
+          <div class="p-5 space-y-3 bg-slate-50/70">
+            <h3 class="text-sm font-semibold text-slate-900">Discharge patient</h3>
+            <form method="post" action="{% url 'clinical:ward_discharge' card.admission_id %}" class="space-y-2.5 text-xs">
+              {% csrf_token %}
+              <div class="grid grid-cols-2 gap-2">
+                <select name="next_clinic" class="rounded-sm border border-slate-300 bg-white px-2.5 py-1.5">
+                  <option value="">Follow-up clinic (optional)</option>
+                  {% for clinic in clinics %}
+                    <option value="{{ clinic.pk }}">{{ clinic.name }}</option>
+                  {% endfor %}
+                </select>
+                <select name="follow_up_days" class="rounded-sm border border-slate-300 bg-white px-2.5 py-1.5">
+                  <option value="2">Follow-up in 2 days</option>
+                  <option value="3" selected>Follow-up in 3 days</option>
+                  <option value="7">Follow-up in 7 days</option>
+                </select>
+              </div>
+              <button type="submit" class="w-full inline-flex items-center justify-center gap-1.5 rounded-sm bg-[#262626] hover:bg-slate-800 px-3 py-2 font-semibold text-white cursor-pointer">
+                <i data-lucide="log-out" class="size-3.5" aria-hidden="true"></i>Discharge &amp; create follow-up
+              </button>
+            </form>
+          </div>
+          {% endif %}
+        </div>
         {% endif %}{% endfor %}
       </div>
+    </aside>
+
+    {# ---------------------------------- Right Slide-Over Drawer: Admit Patient #}
+    {% if can_manage_beds %}
+    <aside
+      x-show="showAdmitDrawer"
+      x-cloak
+      class="w-full max-w-md shrink-0 bg-white border-l border-slate-200 shadow-xl flex flex-col"
+      aria-label="Admit patient"
+    >
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-[#f4f4f4]">
+        <h2 class="text-sm font-semibold text-slate-900">Admit to {{ board.ward.name }}</h2>
+        <button type="button" @click="showAdmitDrawer = false" class="p-1 rounded hover:bg-slate-200 text-slate-500 cursor-pointer" aria-label="Close drawer">
+          <i data-lucide="x" class="size-4" aria-hidden="true"></i>
+        </button>
+      </div>
+      <form method="post" action="{% url 'clinical:ward_admit' %}" class="p-5 space-y-4 text-sm">
+        {% csrf_token %}
+        <input type="hidden" name="ward_id" value="{{ board.ward.pk }}">
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Free bed</label>
+          <select name="bed_label" x-model="admitBed" required class="w-full rounded-sm border border-slate-300 bg-white px-3 py-2 text-sm">
+            <option value="">Select a free bed…</option>
+            {% for card in board.cards %}{% if not card.occupied %}
+              <option value="{{ card.bed }}">{{ card.bed }}</option>
+            {% endif %}{% endfor %}
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Patient ID</label>
+          <input name="gnh_id" required placeholder="e.g. GNH-2026-0097" class="w-full rounded-sm border border-slate-300 px-3 py-2 text-sm font-mono">
+        </div>
+        {% if board.shows_clinical %}
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Working diagnosis (optional)</label>
+          <input name="diagnosis" maxlength="200" placeholder="e.g. Community-acquired pneumonia" class="w-full rounded-sm border border-slate-300 px-3 py-2 text-sm">
+        </div>
+        {% endif %}
+        <button type="submit" class="w-full rounded-sm bg-brand hover:bg-brand-azure py-2.5 text-xs font-semibold text-white cursor-pointer">
+          Admit patient to bed
+        </button>
+      </form>
+    </aside>
     {% endif %}
-    <ul class="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">
-      {% for card in board.cards %}{% if card.occupied %}
-        <li>{% include "clinical/_bed_card.html" %}</li>
-      {% endif %}{% endfor %}
-      {% if not board.counts.occupied %}
-        <li class="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-sm text-slate-500">No patients on this ward right now.</li>
-      {% endif %}
-    </ul>
-  </section>
 
-  {# ---------------------------------------------------------------- shift #}
-  <aside class="space-y-4" aria-labelledby="on-shift-title">
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm xl:sticky xl:top-4">
-      <h2 id="on-shift-title" class="flex items-center gap-2 font-semibold">
-        <i data-lucide="users-round" class="size-4 text-brand" aria-hidden="true"></i>On shift now
-      </h2>
-      <p class="text-xs text-slate-500 mb-3">{{ board.ward.name }} · {{ board.generated_at|date:"H:i" }}</p>
-      {% if board.on_shift %}
-        <ul class="space-y-2">
-          {% for person in board.on_shift %}
-            <li class="flex items-center gap-3 rounded-xl px-3 py-2 {% if person.uncovered %}bg-amber-50 border border-amber-300{% else %}bg-slate-50{% endif %}">
-              {% if person.uncovered %}
-                <span class="grid place-items-center size-8 rounded-full bg-amber-200 text-amber-900"><i data-lucide="user-x" class="size-4" aria-hidden="true"></i></span>
-                <div class="min-w-0">
-                  <div class="text-sm font-medium text-amber-900">Uncovered shift</div>
-                  {% include "partials/please_verify.html" with text="No one recorded on this shift" %}
-                </div>
-              {% else %}
-                <span class="grid place-items-center size-8 rounded-full bg-brand/10 text-brand text-xs font-bold" aria-hidden="true">{{ person.name|slice:":1" }}</span>
-                <div class="min-w-0">
-                  <div class="text-sm font-medium truncate">{{ person.name }}</div>
-                  <div class="text-xs text-slate-500">{{ person.role }} · until {{ person.end|date:"H:i" }}</div>
-                </div>
-              {% endif %}
-            </li>
-          {% endfor %}
-        </ul>
-      {% else %}
-        <p class="text-sm text-slate-500">No shift recorded for this ward right now.</p>
-        <div class="mt-2">{% include "partials/please_verify.html" with text="No staff on the roster for now" %}</div>
-      {% endif %}
-
-      <hr class="my-4 border-slate-100">
-      <h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500 mb-2">How the safety score works</h3>
-      <p class="text-xs text-slate-600 leading-relaxed">
-        Points are added for each risk found: a similar name on this ward, a similar name elsewhere in the hospital,
-        a possible duplicate record not yet reviewed, an identity marked "Not sure", an estimated date of birth.
-        No AI is used; open "Why this score" on any card to see each point.
-      </p>
-    </section>
-  </aside>
+    {# ---------------------------------- Right Slide-Over Drawer: Staff on Shift #}
+    <aside
+      x-show="showShiftDrawer"
+      x-cloak
+      class="w-full max-w-md shrink-0 bg-white border-l border-slate-200 shadow-xl flex flex-col"
+      aria-labelledby="on-shift-title"
+    >
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-[#f4f4f4]">
+        <h2 id="on-shift-title" class="text-sm font-semibold text-slate-900">On shift · {{ board.ward.name }}</h2>
+        <button type="button" @click="showShiftDrawer = false" class="p-1 rounded hover:bg-slate-200 text-slate-500 cursor-pointer" aria-label="Close drawer">
+          <i data-lucide="x" class="size-4" aria-hidden="true"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-4">
+        {% if board.on_shift %}
+          <ul class="space-y-2">
+            {% for person in board.on_shift %}
+              <li class="flex items-center gap-3 rounded-sm border p-3 {% if person.uncovered %}bg-amber-50 border-amber-300{% else %}bg-slate-50 border-slate-200{% endif %}">
+                {% if person.uncovered %}
+                  <span class="grid place-items-center size-8 rounded-full bg-amber-200 text-amber-900"><i data-lucide="user-x" class="size-4" aria-hidden="true"></i></span>
+                  <div class="min-w-0">
+                    <div class="text-sm font-medium text-amber-900">Uncovered shift</div>
+                    {% include "partials/please_verify.html" with text="No one recorded on this shift" %}
+                  </div>
+                {% else %}
+                  <span class="grid place-items-center size-8 rounded-full bg-brand/10 text-brand text-xs font-bold" aria-hidden="true">{{ person.name|slice:":1" }}</span>
+                  <div class="min-w-0">
+                    <div class="text-sm font-medium truncate">{{ person.name }}</div>
+                    <div class="text-xs text-slate-500">{{ person.role }} · until {{ person.end|date:"H:i" }}</div>
+                  </div>
+                {% endif %}
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="text-sm text-slate-500">No shift recorded for this ward right now.</p>
+          {% include "partials/please_verify.html" with text="No staff on the roster for now" %}
+        {% endif %}
+      </div>
+    </aside>
+  </div>
 </div>
 {% endif %}

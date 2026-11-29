@@ -5,24 +5,21 @@ from core.roles import Role
 
 NAV_ITEMS = [
     NavItem(
-        "Ward board", "clinical:ward_board", "bed-double", roles=frozenset(), section="Tier 1", order=10, enabled=True
+        "Ward board",
+        "clinical:ward_board",
+        "bed-double",
+        roles=frozenset(),
+        section="Clinical Care",
+        order=10,
+        enabled=True,
     ),
     NavItem(
         "Patient chart",
         "clinical:chart_search",
         "file-heart",
         roles=frozenset({Role.NURSE, Role.DOCTOR, Role.LAB}),
-        section="Tier 1",
+        section="Clinical Care",
         order=20,
-        enabled=True,
-    ),
-    NavItem(
-        "Where's my result?",
-        "clinical:lab_status",
-        "flask-conical",
-        roles=frozenset(),
-        section="Tier 2",
-        order=30,
         enabled=True,
     ),
     NavItem(
@@ -30,7 +27,16 @@ NAV_ITEMS = [
         "clinical:visit_notes",
         "notebook-pen",
         roles=frozenset({Role.DOCTOR, Role.NURSE}),
-        section="Tier 2",
+        section="Clinical Care",
+        order=30,
+        enabled=True,
+    ),
+    NavItem(
+        "Lab tracking",
+        "clinical:lab_status",
+        "flask-conical",
+        roles=frozenset(),
+        section="Clinical Care",
         order=40,
         enabled=True,
     ),
